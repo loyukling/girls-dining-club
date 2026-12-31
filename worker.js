@@ -45,7 +45,7 @@ const normalizeOsm=(el,point,station)=>{
 async function discoverOsm(station,cuisine){
  const point=STATIONS[station];if(!point)return {error:"Choose a supported Singapore MRT station.",status:400};
  const key=new Request("https://gdc-osm-cache.invalid/"+encodeURIComponent(station.toLowerCase())+"/"+encodeURIComponent(cuisine.toLowerCase()));
- try{const cached=await caches.default.match(key);if(cached)return {response:cached,hit:true};}catch{}
+ try{const cached=await caches.default.match(key);if(cached){const cachedData=await cached.clone().json();return {response:cached,hit:true,items:cachedData.restaurants||[]};}}catch{}
  let upstream;try{upstream=await fetch("https://overpass-api.de/api/interpreter",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded;charset=UTF-8","User-Agent":"GirlsDiningClub/1.0 (Singapore community dining poll)"},body:"data="+encodeURIComponent(buildOverpassQuery(point[0],point[1])),signal:AbortSignal.timeout(18000)});}catch{return {error:"Restaurant discovery is temporarily unavailable. Please try again shortly.",status:503};}
  if(!upstream.ok)return {error:upstream.status===429?"OpenStreetMap discovery is busy. Please wait and try again.":"Restaurant discovery is temporarily unavailable. Please try again later.",status:upstream.status===429?429:503};
  let payload;try{payload=await upstream.json();}catch{return {error:"The restaurant data source returned an unreadable response.",status:502};}
@@ -53,7 +53,7 @@ async function discoverOsm(station,cuisine){
  items.sort((a,b)=>a.distance_m-b.distance_m||a.name.localeCompare(b.name));
  const response=new Response(JSON.stringify({restaurants:items.slice(0,40),station,radius_m:1000,attribution:OSM_ATTRIBUTION,source:"OpenStreetMap"}),{headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"public, max-age=300, s-maxage=14400"}});
  try{await caches.default.put(key,response.clone());}catch{}
- return {response,hit:false};
+ return {response,hit:false,items:items.slice(0,40)};
 }
 
 const bearer=r=>{const v=r.headers.get("Authorization")||"";return v.startsWith("Bearer ")?v.slice(7):""};
@@ -67,21 +67,18 @@ if(u.pathname==="/api/discovery/restaurants"&&req.method==="GET"){
  return new Response(found.response.body,{status:200,headers});
 }
 if(u.pathname==="/api/discovery/import"&&req.method==="POST"){
- const b=await body(req),station=clean(b&&b.station,80),items=Array.isArray(b&&b.restaurants)?b.restaurants.slice(0,3):[];
- if(!STATIONS[station]||items.length!==3)return out({error:"A supported MRT station and exactly three restaurant options are required."},400,h);
- const seen=new Set(),stmts=[];
+ const b=await body(req),station=clean(b&&b.station,80),cuisine=clean(b&&b.cuisine,80);
+ if(!STATIONS[station])return out({error:"Choose a supported Singapore MRT station."},400,h);
+ const found=await discoverOsm(station,cuisine);if(found.error)return out({error:found.error},found.status||503,h);
+ const items=(found.items||[]).slice(0,3);if(items.length!==3)return out({error:"Fewer than three suitable OpenStreetMap restaurants were found near this station. Try another station or cuisine."},422,h);
+ const stmts=[];
  for(const item of items){
-  const type=clean(item&&item.osm_type,12),osmId=Number(item&&item.osm_id),name=clean(item&&item.name,120);
-  if(!["node","way","relation"].includes(type)||!Number.isSafeInteger(osmId)||osmId<=0||!name)return out({error:"Invalid OpenStreetMap restaurant record."},400,h);
-  const key=type+":"+osmId,source="https://www.openstreetmap.org/"+type+"/"+osmId;
-  if(seen.has(key))return out({error:"Restaurant options must be unique."},400,h);seen.add(key);
-  if(clean(item.source_url,500)!==source)return out({error:"Restaurant source link did not match its OpenStreetMap ID."},400,h);
-  stmts.push(env.DB.prepare("INSERT INTO restaurants (id,name,address,area,cuisine,price_band,website_url,source_url,verification_status,last_verified_at,notes) VALUES (?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,address=excluded.address,area=excluded.area,cuisine=excluded.cuisine,website_url=excluded.website_url,source_url=excluded.source_url,verification_status='verified',last_verified_at=datetime('now'),notes=excluded.notes").bind("osm-"+type+"-"+osmId,name,clean(item.address,200),station,clean(item.cuisine,80),"",clean(item.website_url,500),source,"verified",new Date().toISOString(),"OpenStreetMap community listing; check current opening status and booking details before visiting."));
+  const id="osm-"+item.osm_type+"-"+item.osm_id;
+  stmts.push(env.DB.prepare("INSERT INTO restaurants (id,name,address,area,cuisine,price_band,website_url,source_url,verification_status,last_verified_at,notes) VALUES (?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,address=excluded.address,area=excluded.area,cuisine=excluded.cuisine,website_url=excluded.website_url,source_url=excluded.source_url,verification_status='verified',last_verified_at=datetime('now'),notes=excluded.notes").bind(id,item.name,item.address,station,item.cuisine,"",item.website_url,item.source_url,"verified",new Date().toISOString(),"OpenStreetMap community listing; check current opening status and booking details before visiting."));
  }
  await env.DB.batch(stmts);
  return out({restaurants:items.map(x=>({id:"osm-"+x.osm_type+"-"+x.osm_id,name:x.name,area:station,cuisine:x.cuisine||"",website_url:x.website_url||"",source_url:x.source_url})),attribution:OSM_ATTRIBUTION},201,h);
 }
-
 if(u.pathname==="/api/restaurants"&&req.method==="GET"){const q=clean(u.searchParams.get("q"),100),a=clean(u.searchParams.get("area"),80),c=clean(u.searchParams.get("cuisine"),80);const r=await env.DB.prepare("SELECT id,name,address,area,cuisine,price_band,website_url,source_url,verification_status,last_verified_at FROM restaurants WHERE verification_status='verified' AND (?='' OR name LIKE '%'||?||'%' OR cuisine LIKE '%'||?||'%') AND (?='' OR area LIKE '%'||?||'%') AND (?='' OR cuisine LIKE '%'||?||'%') ORDER BY last_verified_at DESC,name LIMIT 60").bind(q,q,q,a,a,c,c).all();return out({restaurants:r.results},200,h);}
 if(u.pathname==="/api/restaurants"&&req.method==="POST"){const b=await body(req);if(!b||!clean(b.name)||!clean(b.source_url,500))return out({error:"name and source_url are required"},400,h);const id=crypto.randomUUID();await env.DB.prepare("INSERT INTO restaurants (id,name,address,area,cuisine,price_band,website_url,source_url,verification_status,last_verified_at,notes) VALUES (?,?,?,?,?,?,?,?,?,?,?)").bind(id,clean(b.name),clean(b.address,200),clean(b.area,80),clean(b.cuisine,80),clean(b.price_band,40),clean(b.website_url,500),clean(b.source_url,500),"needs_verification",null,"Public suggestion; pending review").run();return out({id,verification_status:"needs_verification"},201,h);}
 if(u.pathname==="/api/sessions"&&req.method==="POST"){const b=await body(req),names=Array.isArray(b&&b.members)?b.members.map(x=>clean(x,60)).filter(Boolean).slice(0,12):[];if(!b||!clean(b.title,70)||!b.date||String(b.date).length!==10||!b.time||String(b.time).length!==5||names.length<1)return out({error:"title, date, time and at least one participant are required"},400,h);const id=crypto.randomUUID(),stmts=[env.DB.prepare("INSERT INTO dining_sessions (id,title,dinner_date,dinner_time,area,budget,cuisine) VALUES (?,?,?,?,?,?,?)").bind(id,clean(b.title,70),b.date,b.time,clean(b.area,80),clean(b.budget,40),clean(b.cuisine,100))],invites=[];for(let i=0;i<names.length;i++){const t=token(),pid=crypto.randomUUID(),role=i===0?"organiser":"member";invites.push({participant_id:pid,name:names[i],token:t,role});stmts.push(env.DB.prepare("INSERT INTO participants (id,session_id,display_name,token_hash,role) VALUES (?,?,?,?,?)").bind(pid,id,names[i],await hash(t),role));}await env.DB.batch(stmts);return out({session_id:id,title:clean(b.title,70),invites},201,h);}
