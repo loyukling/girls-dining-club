@@ -56,7 +56,7 @@ The dedicated backend is deployed as `girls-dining-club-api` and uses the dedica
 - Read session: `GET /api/sessions/:id` with `Authorization: Bearer <member-invite-token>`
 - Cast/update vote: `POST /api/sessions/:id/votes` with a member bearer token
 - Set exactly three verified venues: `POST /api/sessions/:id/shortlist` with the organiser bearer token
-- Confirm a shortlisted restaurant and close voting: `POST /api/sessions/:id/confirm` with the organiser bearer token and JSON body `{ "restaurant_id": "<shortlisted-venue-id>" }`
+- Confirm the unique highest-voted restaurant and close voting: `POST /api/sessions/:id/confirm` with the organiser bearer token and an empty JSON body. The Worker calculates the vote totals; it rejects zero-vote and tied results.
 
 The Worker stores only SHA-256 hashes of participant invite tokens. No organiser key is required. Session creation is public. The first participant supplied when creating a session is assigned the organiser role; their private invite token authorises shortlist management and dinner confirmation. Invite links are shown once at session creation; distribute them privately.
 
