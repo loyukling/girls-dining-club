@@ -38,7 +38,7 @@ const OSM_ATTRIBUTION="Restaurant data © OpenStreetMap contributors, available 
 const explicitSgdPrice=t=>{
  const raw=clean(t["price_per_person"]||t["restaurant:price_range"]||t["price_range"]||t["price"],120);
  if(!raw)return null;
- const match=raw.match(/(?:S\\$|SGD\\s*)(\\d+(?:\\.\\d+)?)(?:\\s*[-–]\\s*(?:S\\$|SGD\\s*)?(\\d+(?:\\.\\d+)?))?/i);
+ const match=raw.match(/(?:S\$|SGD\s*)(\d+(?:\.\d+)?)(?:\s*[-–]\s*(?:S\$|SGD\s*)?(\d+(?:\.\d+)?))?/i);
  if(match)return {value:Number(match[2]||match[1]),label:raw};
  if(String(t["price:currency"]||t.currency||"").toUpperCase()==="SGD"){
   const n=Number(raw.replace(/[^0-9.]/g,""));if(Number.isFinite(n)&&n>0)return {value:n,label:"S$"+n};
