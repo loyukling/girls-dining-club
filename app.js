@@ -67,7 +67,7 @@ async function loadSession(id) {
   $("#current-plan").hidden = false;
   $("#restaurant-list").innerHTML = list.length ? list.map(r =>
     '<article class="restaurant-card"><div><h3>'+escapeHtml(r.name)+'</h3><p>'+escapeHtml([r.area,r.cuisine,r.price_band].filter(Boolean).join(" · "))+'</p>' +
-    (r.source_url?'<a class="source-link" href="'+escapeHtml(r.source_url)+'" target="_blank" rel="noopener">Verification source ↗</a>':"") +
+    (r.source_url?'<a class="source-link" href="'+escapeHtml(r.source_url)+'" target="_blank" rel="noopener">OpenStreetMap source ↗</a>':"") +
     '</div><div class="vote-side"><span class="vote-count">'+Number(r.votes||0)+' votes</span><label><input type="radio" name="restaurant-choice" value="'+escapeHtml(r.id)+'" '+(r.my_vote===r.id?"checked":"")+(confirmed?" disabled":"")+'> '+(confirmed?"Voting closed":"Vote")+'</label>'+(data.participant.role==="organiser"&&!confirmed&&Number(r.votes||0)===maxVotes&&maxVotes>0&&leaders.length===1?'<span class="winner-label">Current leader</span>':(s.confirmed_restaurant_id===r.id?'<b class="winner-label">Chosen restaurant ✓</b>':""))+'</div></article>'
   ).join("") : '<p class="muted-copy">No restaurant shortlist is available for this dinner yet.</p>';
   const confirmButton=$("#confirm-highest-vote");
@@ -109,7 +109,7 @@ $("#session-form").addEventListener("submit", async event=>{
     const discovery=await api("/api/discovery/restaurants?"+discoveryParams.toString());
     const candidates=(discovery.restaurants||[]).slice(0,3);
     if(candidates.length<3) throw new Error("OpenStreetMap found only "+candidates.length+" suitable restaurant(s) near "+d.get("area")+". Try another MRT station or cuisine.");
-    const imported=await api("/api/discovery/import",{method:"POST",body:JSON.stringify({station:String(d.get("area")).trim(),restaurants:candidates})});
+    const imported=await api("/api/discovery/import",{method:"POST",body:JSON.stringify({station:String(d.get("area")).trim(),cuisine:String(d.get("cuisine")||"").trim()})});
     const shortlist=imported.restaurants||[];
     if(shortlist.length!==3) throw new Error("We could not prepare three restaurant options. Please try again.");
     submitButton.textContent="Creating your dinner…";
