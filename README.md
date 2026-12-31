@@ -61,7 +61,7 @@ The Worker stores only SHA-256 hashes of participant invite tokens. The organise
 
 ### Restaurant verification
 
-The directory currently supports a shared, source-linked catalogue. New entries default to `needs_verification`; only verified entries appear in member discovery and can be added to a voting shortlist. The person adding a venue is responsible for checking the source link and marking it verified. This initial version does not yet run an automated monthly closure crawler or integrate Google Places; uncertain venue status must remain unverified.
+The directory supports a shared, source-linked catalogue. New entries default to `needs_verification`; only verified entries appear in member discovery and can be added to a voting shortlist. The person adding a venue is responsible for checking the source link and marking it verified. A monthly Cloudflare Cron Trigger (09:00 Singapore time on the first day of each month) automatically moves entries whose last verification is older than 30 days back to `needs_verification`. This is a re-check reminder, not an external closure crawler; Google Places or another live discovery provider is not integrated yet, and uncertain venue status must remain unverified.
 
 ### Security boundaries
 
