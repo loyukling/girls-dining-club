@@ -144,6 +144,18 @@ $("#export-ics").addEventListener("click",()=>{
 });
 $("#copy-plan").addEventListener("click",async()=>{if(!activeSession)return;const s=activeSession.session;const t=[s.title,s.dinner_date+" at "+s.dinner_time+" (Singapore time)",s.area,"Budget: "+s.budget,"Cuisine: "+s.cuisine].join("\n");try{await navigator.clipboard.writeText(t);setFeedback("Dinner details copied.");}catch{setFeedback("Clipboard access was blocked.");}});
 function localDateString(){const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");}
+const stationInput=$("#session-form").elements.area;
+function updateMrtDirectoryLinks(){
+  const station=String(stationInput.value||"").trim();
+  const panel=$("#mrt-directory-links");
+  panel.hidden=!station;
+  if(station){
+    $("#diningcity-link").textContent="DiningCity · browse for "+station;
+    $("#streetdirectory-link").textContent="StreetDirectory · browse for "+station;
+  }
+}
+stationInput.addEventListener("input",updateMrtDirectoryLinks);
+stationInput.addEventListener("change",updateMrtDirectoryLinks);
 $("#session-form").elements.date.min=localDateString();
 (async()=>{
   try { await api("/health");$("#api-status").textContent="Club API connected · shared data enabled";$("#api-status").classList.add("connected"); }
