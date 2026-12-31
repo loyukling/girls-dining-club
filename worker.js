@@ -48,9 +48,10 @@ const explicitSgdPrice=t=>{
 const budgetCap=value=>({"Under $30":30,"$30–$50":50,"$50–$80":80,"$80–$120":120,"$120+":Infinity}[clean(value,30)]??Infinity);
 const selectOsmShortlist=(items,budget)=>{
  const cap=budgetCap(budget);
- const priced=items.filter(x=>x.price_value!==null&&x.price_value<=cap).sort((a,b)=>a.price_value-b.price_value||a.distance_m-b.distance_m);
+ const within=items.filter(x=>x.price_value!==null&&x.price_value<=cap).sort((a,b)=>a.price_value-b.price_value||a.distance_m-b.distance_m);
  const unknown=items.filter(x=>x.price_value===null).sort((a,b)=>a.distance_m-b.distance_m);
- return [...priced,...unknown].slice(0,3);
+ const above=items.filter(x=>x.price_value!==null&&x.price_value>cap).sort((a,b)=>a.price_value-b.price_value||a.distance_m-b.distance_m);
+ return [...within,...unknown,...above].slice(0,5);
 };
 const osmDistance=(a,b)=>{const rad=x=>x*Math.PI/180,R=6371000,dLat=rad(b[0]-a[0]),dLon=rad(b[1]-a[1]),v=Math.sin(dLat/2)**2+Math.cos(rad(a[0]))*Math.cos(rad(b[0]))*Math.sin(dLon/2)**2;return 2*R*Math.asin(Math.sqrt(v));};
 const buildOverpassQuery=(lat,lon,radius)=>'[out:json][timeout:15];nwr(around:'+radius+','+lat+','+lon+')["amenity"="restaurant"];out center tags 100;';
