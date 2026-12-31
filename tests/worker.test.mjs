@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import worker from "../worker.js";
 
 const origin = "https://loyukling.github.io";
@@ -178,4 +179,14 @@ test("OSM import stays needs_verification and the existing shortlist-vote-confir
   const confirmed=await ctx.call("/api/sessions/"+created.session_id+"/confirm","POST",{},organiser.token);
   assert.equal(confirmed.status,200);
   assert.equal((await confirmed.json()).restaurant_id,ids[0]);
+});
+
+test("every MRT station offered by the website has a coordinate",()=>{
+  const html=readFileSync(new URL("../index.html",import.meta.url),"utf8");
+  const source=readFileSync(new URL("../worker.js",import.meta.url),"utf8");
+  const uiStations=[...html.matchAll(/<option value="([^"]+)"><\\/option>/g)].map(x=>x[1]).sort();
+  const block=source.match(/const STATIONS=\\{([\\s\\S]*?)\\n\\};/);
+  assert.ok(block,"MRT station coordinate catalogue missing");
+  const coordinateStations=[...block[1].matchAll(/"([^"]+)":\\[/g)].map(x=>x[1]).sort();
+  assert.deepEqual(coordinateStations,uiStations,"Website MRT options and Worker coordinates must stay in sync");
 });
