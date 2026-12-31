@@ -46,11 +46,11 @@ async function loadSession(id) {
   const leaders = list.filter(r=>maxVotes>0&&Number(r.votes||0)===maxVotes);
   const allVoted = totalVotes >= data.participants.length;
   const remainingVotes = Math.max(0,data.participants.length-totalVotes);
-  $("#plan-status").textContent = confirmed ? ("Dinner confirmed ✓" + (winner ? " · " + winner.name : "")) : (list.length !== 5 ? "Choose five nearby restaurants to open voting" : remainingVotes>0 ? ("Waiting for "+remainingVotes+" more vote"+(remainingVotes===1?"":"s")) : leaders.length>1 ? ("Voting tie · "+maxVotes+" votes each · change a vote to break the tie") : ("All votes are in · "+maxVotes+" vote"+(maxVotes===1?"":"s")+" for the current leader"));
+  $("#plan-status").textContent = confirmed ? ("Dinner confirmed ✓" + (winner ? " · " + winner.name : "")) : (list.length !== 3 ? "Choose three nearby restaurants to open voting" : remainingVotes>0 ? ("Waiting for "+remainingVotes+" more vote"+(remainingVotes===1?"":"s")) : leaders.length>1 ? ("Voting tie · "+maxVotes+" votes each · change a vote to break the tie") : ("All votes are in · "+maxVotes+" vote"+(maxVotes===1?"":"s")+" for the current leader"));
   $("#plan-status").classList.toggle("confirmed", confirmed);
   $("#plan-status").classList.toggle("tied", !confirmed && leaders.length>1);
   $("#plan-status").classList.toggle("confirmed", confirmed);
-  $("#session-vote-summary").textContent = list.length===3 ? (totalVotes+" of "+data.participants.length+" participant votes recorded") : "";
+  $("#session-vote-summary").textContent = list.length===5 ? (totalVotes+" of "+data.participants.length+" participant votes recorded") : "";
   const reservationArea=$("#reservation-followup");
   if(reservationArea){
     if(confirmed&&winner){
@@ -108,18 +108,18 @@ $("#session-form").addEventListener("submit", async event=>{
     const cuisine="";
     let shortlist=[];
     try {
-      const imported=await api("/api/discovery/import",{method:"POST",body:JSON.stringify({station,budget:String(d.get("budget")||"")})});
+      const imported=await api("/api/discovery/import",{method:"POST",body:JSON.stringify({station,cuisine,budget:String(d.get("budget")||"")})});
       shortlist=(imported.restaurants||[]).slice(0,5);
     } catch (discoveryError) {
       console.warn("Live OpenStreetMap discovery unavailable; trying D1 fallback.",discoveryError);
     }
-    if(shortlist.length<3){
+    if(shortlist.length<5){
       const fallback=await api("/api/restaurants?"+new URLSearchParams({area:station}).toString());
       const maxBudget=String(d.get("budget")||"")==="Under $30"?30:String(d.get("budget")||"")==="$30–$50"?50:String(d.get("budget")||"")==="$50–$80"?80:String(d.get("budget")||"")==="$80–$120"?120:Infinity;
       const priceValue=value=>{const match=String(value||"").match(/(?:S\\$|SGD\\s*)(\\d+(?:\\.\\d+)?)/i);return match?Number(match[1]):null;};
-      shortlist=(fallback.restaurants||[]).filter(r=>priceValue(r.price_band)===null||priceValue(r.price_band)<=maxBudget).sort((a,b)=>(priceValue(a.price_band)===null?1:0)-(priceValue(b.price_band)===null?1:0)).slice(0,3);
+      shortlist=(fallback.restaurants||[]).filter(r=>priceValue(r.price_band)===null||priceValue(r.price_band)<=maxBudget).sort((a,b)=>(priceValue(a.price_band)===null?1:0)-(priceValue(b.price_band)===null?1:0)).slice(0,5);
     }
-    if(shortlist.length!==3) throw new Error("We could not find three suitable restaurants near "+station+" from OpenStreetMap or the fallback directory. Try another MRT station or cuisine.");
+    if(shortlist.length!==5) throw new Error("We could not find five restaurants near "+station+". OpenStreetMap may be temporarily unavailable or the fallback directory may have too few entries. Please try again later or choose another MRT station.");
     submitButton.textContent="Creating your dinner…";
     const data=await api("/api/sessions",{method:"POST",body:JSON.stringify({title:d.get("title"),date:d.get("date"),time:d.get("time"),area:d.get("area"),budget:d.get("budget"),cuisine:"",members:names})});
     activeSessionId=data.session_id;
@@ -140,10 +140,10 @@ $("#session-form").addEventListener("submit", async event=>{
 $("#refresh-plan").addEventListener("click",async()=>{try{await loadSession(activeSessionId);setFeedback("Votes refreshed.");}catch(e){setFeedback(e.message);}});
 $("#export-ics").addEventListener("click",()=>{
   if(!activeSession)return;const s=activeSession.session,start=singaporeUtc(s.dinner_date,s.dinner_time),end=new Date(start.getTime()+7200000);
-  const lines=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Girls Dining Club//Singapore//EN","CALSCALE:GREGORIAN","METHOD:PUBLISH","BEGIN:VEVENT","UID:"+crypto.randomUUID()+"@girls-dining-club","DTSTAMP:"+icsStamp(new Date()),"DTSTART:"+icsStamp(start),"DTEND:"+icsStamp(end),"SUMMARY:"+icsEscape(s.title),"DESCRIPTION:"+icsEscape("Girls' Dining Club dinner\nArea: "+s.area+"\nBudget: "+s.budget),"LOCATION:"+icsEscape(s.area+", Singapore"),"END:VEVENT","END:VCALENDAR"];
+  const lines=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Girls Dining Club//Singapore//EN","CALSCALE:GREGORIAN","METHOD:PUBLISH","BEGIN:VEVENT","UID:"+crypto.randomUUID()+"@girls-dining-club","DTSTAMP:"+icsStamp(new Date()),"DTSTART:"+icsStamp(start),"DTEND:"+icsStamp(end),"SUMMARY:"+icsEscape(s.title),"DESCRIPTION:"+icsEscape("Girls' Dining Club dinner\nArea: "+s.area+"\nBudget: "+s.budget+"\nCuisine: "+s.cuisine),"LOCATION:"+icsEscape(s.area+", Singapore"),"END:VEVENT","END:VCALENDAR"];
   const blob=new Blob([lines.join("\r\n")+"\r\n"],{type:"text/calendar;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="girls-dining-club-"+s.dinner_date+".ics";a.click();URL.revokeObjectURL(url);
 });
-$("#copy-plan").addEventListener("click",async()=>{if(!activeSession)return;const s=activeSession.session;const t=[s.title,s.dinner_date+" at "+s.dinner_time+" (Singapore time)",s.area,"Budget: "+s.budget,"Budget: "+s.budget].join("\n");try{await navigator.clipboard.writeText(t);setFeedback("Dinner details copied.");}catch{setFeedback("Clipboard access was blocked.");}});
+$("#copy-plan").addEventListener("click",async()=>{if(!activeSession)return;const s=activeSession.session;const t=[s.title,s.dinner_date+" at "+s.dinner_time+" (Singapore time)",s.area,"Budget: "+s.budget,"Cuisine: "+s.cuisine].join("\n");try{await navigator.clipboard.writeText(t);setFeedback("Dinner details copied.");}catch{setFeedback("Clipboard access was blocked.");}});
 function localDateString(){const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");}
 $("#session-form").elements.date.min=localDateString();
 (async()=>{
