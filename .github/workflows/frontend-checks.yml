@@ -44,5 +44,25 @@ jobs:
           assert.ok(!html.includes('THE RESTAURANT EDIT') && !html.includes('restaurant-form'), 'Public restaurant directory UI should stay hidden');
           console.log('Critical dinner planning, invite, shortlist, vote and confirmation hooks are present.');
           NODE
+      - name: Smoke test deployed Worker and live restaurant discovery
+        env:
+          API_BASE: https://girls-dining-club-api.krystaloyukling.workers.dev
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          const base = process.env.API_BASE;
+          const health = await fetch(base + '/health');
+          assert.equal(health.status, 200, 'Worker health endpoint should return 200');
+          const healthData = await health.json();
+          assert.equal(healthData.ok, true, 'Worker health payload should be healthy');
+          const response = await fetch(base + '/api/discovery/restaurants?station=Bugis');
+          assert.equal(response.status, 200, 'Bugis restaurant discovery should return 200');
+          const data = await response.json();
+          assert.ok(Array.isArray(data.restaurants), 'Discovery should return a restaurant array');
+          assert.ok(data.restaurants.length >= 3, 'Bugis should return at least three restaurants for the voting shortlist');
+          assert.ok(data.attribution.includes('OpenStreetMap contributors'), 'Discovery response should include OSM attribution');
+          assert.ok(data.restaurants.every(x => x.source_url?.startsWith('https://www.openstreetmap.org/')), 'Every result should retain its OSM object source');
+          console.log('Live Worker health and Bugis OpenStreetMap discovery passed (' + data.restaurants.length + ' candidates).');
+          NODE
       - name: Check patch whitespace
         run: git show --check --oneline HEAD
