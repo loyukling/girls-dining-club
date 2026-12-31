@@ -84,7 +84,8 @@ function renderRestaurants(restaurants) {
 
 $("#session-form").addEventListener("submit", async event=>{
   event.preventDefault();
-  const d=new FormData(event.currentTarget);
+  const form=event.currentTarget;
+  const d=new FormData(form);
   const names=String(d.get("members")||"").split(",").map(x=>x.trim()).filter(Boolean);
   const adminKey=String(d.get("organizer_key")||"");
   try {
@@ -98,16 +99,16 @@ $("#session-form").addEventListener("submit", async event=>{
     await loadSession(activeSessionId);
     setFeedback("Shared dinner created. Copy each private invite link and send it only to that member.");
     $("#current-plan").scrollIntoView({behavior:"smooth",block:"start"});
-    event.currentTarget.reset();
+    form.reset();
   } catch(e) { alert(e.message); }
 });
 
 $("#search-form").addEventListener("submit",searchRestaurants);
 $("#restaurant-form").addEventListener("submit",async event=>{
-  event.preventDefault();const d=new FormData(event.currentTarget);
+  event.preventDefault();const form=event.currentTarget;const d=new FormData(form);
   try {
     const result=await api("/api/restaurants",{method:"POST",headers:{"X-Organizer-Key":String(d.get("organizer_key")||"")},body:JSON.stringify({name:d.get("name"),address:d.get("address"),area:d.get("area"),cuisine:d.get("cuisine"),price_band:d.get("price_band"),website_url:d.get("website_url"),source_url:d.get("source_url"),verification_status:d.get("verification_status")})});
-    event.currentTarget.reset();alert("Restaurant added: "+result.verification_status);await searchRestaurants();
+    form.reset();alert("Restaurant added: "+result.verification_status);await searchRestaurants();
   } catch(e) { alert(e.message); }
 });
 $("#apply-shortlist").addEventListener("click",async()=>{
