@@ -61,18 +61,30 @@ const normalizeOsm=(el,point,station)=>{
  const price=explicitSgdPrice(t);
  return {osm_type:type,osm_id:Number(el.id),name:clean(t.name,120),address:clean(address,200),area:station,cuisine:clean(t.cuisine,80),website_url:safeWebsite(t.website||t["contact:website"]),opening_hours:clean(t.opening_hours,120),price_band:price?.label||"",price_value:price?.value??null,distance_m:Math.round(osmDistance(point,[lat,lon])),source_url:"https://www.openstreetmap.org/"+type+"/"+el.id};
 };
-async function discoverOsm(station,cuisine,origin){
+async function discoverOsm(station,origin){
  const point=STATIONS[station];if(!point)return {error:"Choose a supported Singapore MRT station.",status:400};
- const key=new Request(origin+"/__osm-cache/"+encodeURIComponent(station.toLowerCase())+"/"+encodeURIComponent(cuisine.toLowerCase()));
- try{const cached=await caches.default.match(key);if(cached){const cachedData=await cached.clone().json();return {response:cached,hit:true,items:cachedData.restaurants||[]};}}catch{}
- let upstream;try{upstream=await fetch("https://overpass.private.coffee/api/interpreter",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded;charset=UTF-8","User-Agent":"GirlsDiningClub/1.0 (Singapore community dining poll)"},body:"data="+encodeURIComponent(buildOverpassQuery(point[0],point[1])),signal:AbortSignal.timeout(18000)});}catch{return {error:"Restaurant discovery is temporarily unavailable. Please try again shortly.",status:503};}
- if(!upstream.ok)return {error:upstream.status===429?"OpenStreetMap discovery is busy. Please wait and try again.":"Restaurant discovery is temporarily unavailable. Please try again later.",status:upstream.status===429?429:503};
- let payload;try{payload=await upstream.json();}catch{return {error:"The restaurant data source returned an unreadable response.",status:502};}
- const seen=new Set(),items=[];for(const el of payload.elements||[]){const item=normalizeOsm(el,point,station);if(!item)continue;const id=item.osm_type+":"+item.osm_id;if(seen.has(id))continue;seen.add(id);if(cuisine&&!item.cuisine.toLowerCase().includes(cuisine.toLowerCase())&&!item.name.toLowerCase().includes(cuisine.toLowerCase()))continue;items.push(item);}
- items.sort((a,b)=>a.distance_m-b.distance_m||a.name.localeCompare(b.name));
- const response=new Response(JSON.stringify({restaurants:items.slice(0,40),station,radius_m:1500,attribution:OSM_ATTRIBUTION,source:"OpenStreetMap"}),{headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"public, max-age=300, s-maxage=14400"}});
+ const key=new Request(origin+"/__osm-cache/"+encodeURIComponent(station.toLowerCase()));
+ try{const cached=await caches.default.match(key);if(cached){const cachedData=await cached.clone().json();return {response:cached,hit:true,items:cachedData.restaurants||[],radius_m:cachedData.radius_m||1500};}}catch{}
+ let lastItems=[],usedRadius=1500;
+ for(const radius of [1500,3000,5000]){
+  usedRadius=radius;
+  let upstream;
+  try{upstream=await fetch("https://overpass.private.coffee/api/interpreter",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded;charset=UTF-8","User-Agent":"GirlsDiningClub/1.0 (Singapore community dining poll)"},body:"data="+encodeURIComponent(buildOverpassQuery(point[0],point[1],radius)),signal:AbortSignal.timeout(18000)});}
+  catch{return {error:"OpenStreetMap is temporarily unavailable. Please try again shortly; no restaurants were imported.",status:503};}
+  if(!upstream.ok)return {error:upstream.status===429?"OpenStreetMap is busy (rate limited). Please wait a moment and try again.":"OpenStreetMap is temporarily unavailable. Please try again later.",status:upstream.status===429?429:503};
+  let payload;try{payload=await upstream.json();}catch{return {error:"OpenStreetMap returned an unreadable response. Please try again later.",status:502};}
+  const seen=new Set(),items=[];
+  for(const el of payload.elements||[]){
+   const item=normalizeOsm(el,point,station);if(!item)continue;
+   const id=item.osm_type+":"+item.osm_id;if(seen.has(id))continue;seen.add(id);items.push(item);
+  }
+  items.sort((a,b)=>a.distance_m-b.distance_m||a.name.localeCompare(b.name));
+  lastItems=items;
+  if(items.length>=5)break;
+ }
+ const response=new Response(JSON.stringify({restaurants:lastItems.slice(0,60),station,radius_m:usedRadius,attribution:OSM_ATTRIBUTION,source:"OpenStreetMap"}),{headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"public, max-age=300, s-maxage=14400"}});
  try{await caches.default.put(key,response.clone());}catch{}
- return {response,hit:false,items:items.slice(0,40)};
+ return {response,hit:false,items:lastItems,radius_m:usedRadius};
 }
 
 const bearer=r=>{const v=r.headers.get("Authorization")||"";return v.startsWith("Bearer ")?v.slice(7):""};
