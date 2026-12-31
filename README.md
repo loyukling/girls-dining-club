@@ -1,10 +1,10 @@
 # Girls' Dining Club 🍽️
 
-A simple public group dining poll: choose an MRT station, automatically generate three verified nearby restaurant options, share one dinner poll and vote together.
+A simple public group dining poll: choose an MRT station, automatically discover three nearby restaurant options, share one dinner poll and vote together.
 
 ## Scope
 - Anyone can create a dining session with date, time, preferred **Singapore MRT station**, budget, cuisine and attendees. No account or organiser key is required; the first participant invite is the organiser credential.
-- Automatically select three verified directory restaurants matching the selected MRT station and optional cuisine. If fewer than three match, session creation is stopped rather than inventing options.
+- Search OpenStreetMap for restaurants within 1.5 km of the selected MRT station, filter by cuisine and usable price information, and rank by proximity. Use the verified D1 directory as a fallback when live discovery returns fewer than three options. If fewer than three suitable options exist across both sources, stop rather than inventing recommendations.
 - Collect participant votes and let the organiser confirm the restaurant.
 - Export an `.ics` invitation compatible with Apple Calendar, Google Calendar and Outlook.
 - Track restaurant source links and last-verified dates. Mark uncertain closures as **Needs verification**, never as confirmed open.
@@ -50,20 +50,21 @@ The dedicated backend is deployed as `girls-dining-club-api` and uses the dedica
 
 - API base: `https://girls-dining-club-api.krystaloyukling.workers.dev`
 - Health check: `GET /health`
-- Restaurant directory: `GET /api/restaurants?q=&area=&cuisine=`
+- Live restaurant discovery and D1 fallback: `POST /api/discovery/import` with `{station, cuisine, budget}`; OpenStreetMap search radius is 1.5 km.
+- Restaurant directory fallback: `GET /api/restaurants?q=&area=&cuisine=`
 - Add restaurant suggestion: `POST /api/restaurants` (public; saved as `needs_verification`)
 - Create session: `POST /api/sessions` (public; first participant receives the organiser invite)
 - Read session: `GET /api/sessions/:id` with `Authorization: Bearer <member-invite-token>`
 - Cast/update vote: `POST /api/sessions/:id/votes` with a member bearer token
-- The frontend automatically sets exactly three verified venues from the directory after session creation: `POST /api/sessions/:id/shortlist` with the organiser bearer token
+- The frontend imports the three selected venues into D1, then sets exactly three shortlist IDs with `POST /api/sessions/:id/shortlist` using the organiser bearer token. OSM-sourced rows remain marked `needs_verification`; the shortlist endpoint permits them only when their source URL is an OpenStreetMap object URL.
 - Confirm the unique highest-voted restaurant and close voting: `POST /api/sessions/:id/confirm` with the organiser bearer token and an empty JSON body. The Worker calculates the vote totals and requires every participant to vote first; it rejects incomplete, zero-vote and tied results.
 
 The Worker stores only SHA-256 hashes of participant invite tokens. No organiser key is required. Session creation is public. The first participant supplied when creating a session is assigned the organiser role; their private invite token authorises shortlist management and dinner confirmation. Invite links are shown once at session creation; distribute them privately.
 
 ### Restaurant verification
 
-The directory is an internal source for automatic shortlist generation, not a public website section. Only verified entries are eligible. The frontend filters by the selected MRT station and optional cuisine, then uses the first three matching verified entries. New entries default to `needs_verification` and are not eligible. A monthly Cloudflare Cron Trigger (09:00 Singapore time on the first day of each month) automatically moves entries whose last verification is older than 30 days back to `needs_verification`. This is a re-check reminder, not an external closure crawler; Google Places or another live discovery provider is not integrated yet, and uncertain venue status must remain unverified.
+The directory is an internal source for automatic shortlist generation, not a public website section. OpenStreetMap is the primary live discovery source. The Worker searches a 1.5 km radius around the selected MRT station, applies available cuisine and explicit Singapore-dollar price tags, then ranks by price fit and proximity. OSM does not provide reliable standardised prices or live opening-status verification; unknown prices are retained but not treated as confirmed budget matches. The Worker uses verified D1 entries as a fallback if fewer than three suitable OSM venues are returned. OSM-derived rows are stored in D1 with `needs_verification` status and a source link; this status is not changed to verified. OpenStreetMap attribution is required: Restaurant data © OpenStreetMap contributors, available under the Open Database License (ODbL). A monthly Cloudflare Cron Trigger (09:00 Singapore time on the first day of each month) continues to demote stale independently verified entries.
 
 ### Security boundaries
 
-The browser stores a participant invite token in session storage for the current tab. Anyone possessing a participant link can act as that participant, so links must be shared privately. Anyone can create sessions and submit restaurant suggestions. Public restaurant submissions are always stored as `needs_verification`; only a trusted review process should mark them verified. Keep the experience low-friction; consider lightweight rate limiting and publish a clear privacy/retention notice before wider promotion. Do not require accounts or membership.
+The browser stores a participant invite token in session storage for the current tab. OpenStreetMap data is community-maintained and may be incomplete or out of date; check the linked source and current opening status before visiting. Anyone possessing a participant link can act as that participant, so links must be shared privately. Anyone can create sessions and submit restaurant suggestions. Public restaurant submissions are always stored as `needs_verification`; only a trusted review process should mark them verified. Keep the experience low-friction; consider lightweight rate limiting and publish a clear privacy/retention notice before wider promotion. Do not require accounts or membership.
