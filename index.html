@@ -8,7 +8,7 @@
 <form id="session-form" class="panel form-grid">
 <label class="wide">Dinner name<input name="title" maxlength="70" placeholder="e.g. January catch-up dinner" required></label>
 <label>Date<input name="date" type="date" required></label><label>Time<input name="time" type="time" value="19:00" required></label>
-<label>Preferred MRT station<input name="area" list="mrt-stations" placeholder="e.g. Bugis" autocomplete="off" required><small class="field-hint">We’ll search nearby restaurants, expanding the search area if needed.</small></label>
+<label>Preferred MRT station<input name="area" list="mrt-stations" placeholder="e.g. Bugis" autocomplete="off" required><small class="field-hint">We’ll search nearby restaurants, expanding the search area if needed.</small><div id="mrt-directory-links" class="mrt-directory-links" hidden aria-live="polite"><span class="directory-links-heading">Browse this MRT area</span><a id="diningcity-link" href="https://www.diningcity.sg/en/singapore" target="_blank" rel="noopener noreferrer">DiningCity · Singapore directory</a><a id="streetdirectory-link" href="https://www.streetdirectory.com/restaurant/" target="_blank" rel="noopener noreferrer">StreetDirectory · restaurant directory</a><small>These open the directory pages; station-specific filtering is not confirmed.</small></div></label>
 <label>Budget per person<select name="budget"><option>Under $30</option><option selected>$30–$50</option><option>$50–$80</option><option>$80–$120</option><option>$120+</option></select></label>
 
 <datalist id="mrt-stations">
