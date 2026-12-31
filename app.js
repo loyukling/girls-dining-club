@@ -104,9 +104,25 @@ $("#session-form").addEventListener("submit", async event=>{
     if(!String(d.get("area")||"").trim()) throw new Error("Choose an MRT station so we can find nearby restaurants.");
     if(String(d.get("date")||"") < localDateString()) throw new Error("Choose today or a future date.");
     submitButton.disabled=true;submitButton.textContent="Finding nearby restaurants…";
-    const directory=await api("/api/discovery/import",{method:"POST",body:JSON.stringify({station:String(d.get("area")).trim(),cuisine:String(d.get("cuisine")||"").trim(),budget:String(d.get("budget")||"")})});
-    const shortlist=(directory.restaurants||[]).slice(0,3);
-    if(shortlist.length!==3) throw new Error("We could not find three suitable restaurants near "+d.get("area")+". Try another MRT station or cuisine.");
+    const station=String(d.get("area")).trim();
+    const cuisine=String(d.get("cuisine")||"").trim();
+    let shortlist=[];
+    try {
+      const live=await api("/api/discovery/restaurants?"+new URLSearchParams({station,cuisine}).toString());
+      if((live.restaurants||[]).length>=3){
+        const imported=await api("/api/discovery/import",{method:"POST",body:JSON.stringify({station,cuisine})});
+        shortlist=(imported.restaurants||[]).slice(0,3);
+      }
+    } catch (discoveryError) {
+      console.warn("Live OpenStreetMap discovery unavailable; trying D1 fallback.",discoveryError);
+    }
+    if(shortlist.length<3){
+      const fallback=await api("/api/restaurants?"+new URLSearchParams({area:station,cuisine}).toString());
+      const maxBudget=String(d.get("budget")||"")==="Under $30"?30:String(d.get("budget")||"")==="$30–$50"?50:String(d.get("budget")||"")==="$50–$80"?80:String(d.get("budget")||"")==="$80–$120"?120:Infinity;
+      const priceValue=value=>{const match=String(value||"").match(/(?:S\\$|SGD\\s*)(\\d+(?:\\.\\d+)?)/i);return match?Number(match[1]):null;};
+      shortlist=(fallback.restaurants||[]).filter(r=>priceValue(r.price_band)===null||priceValue(r.price_band)<=maxBudget).sort((a,b)=>(priceValue(a.price_band)===null?1:0)-(priceValue(b.price_band)===null?1:0)).slice(0,3);
+    }
+    if(shortlist.length!==3) throw new Error("We could not find three suitable restaurants near "+station+" from OpenStreetMap or the fallback directory. Try another MRT station or cuisine.");
     submitButton.textContent="Creating your dinner…";
     const data=await api("/api/sessions",{method:"POST",body:JSON.stringify({title:d.get("title"),date:d.get("date"),time:d.get("time"),area:d.get("area"),budget:d.get("budget"),cuisine:d.get("cuisine"),members:names})});
     activeSessionId=data.session_id;
