@@ -184,9 +184,10 @@ test("OSM import stays needs_verification and the existing shortlist-vote-confir
 test("every MRT station offered by the website has a coordinate",()=>{
   const html=readFileSync(new URL("../index.html",import.meta.url),"utf8");
   const source=readFileSync(new URL("../worker.js",import.meta.url),"utf8");
-  const uiStations=[...html.matchAll(/<option value="([^"]+)"><\\/option>/g)].map(x=>x[1]).sort();
-  const block=source.match(/const STATIONS=\\{([\\s\\S]*?)\\n\\};/);
+  const datalist=html.split('<datalist id="mrt-stations">')[1].split("</datalist>")[0];
+  const uiStations=[...datalist.matchAll(/<option value="([^"]+)">/g)].map(x=>x[1]).sort();
+  const block=source.match(/const STATIONS=\{([\s\S]*?)\n\};/);
   assert.ok(block,"MRT station coordinate catalogue missing");
-  const coordinateStations=[...block[1].matchAll(/"([^"]+)":\\[/g)].map(x=>x[1]).sort();
+  const coordinateStations=[...block[1].matchAll(/"([^"]+)":\[/g)].map(x=>x[1]).sort();
   assert.deepEqual(coordinateStations,uiStations,"Website MRT options and Worker coordinates must stay in sync");
 });
