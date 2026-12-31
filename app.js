@@ -42,23 +42,36 @@ async function loadSession(id) {
   const confirmed = s.status === "confirmed";
   const list = data.restaurants || [];
   const winner = list.find(r => r.id === s.confirmed_restaurant_id);
-  $("#plan-status").textContent = confirmed ? ("Dinner confirmed ✓" + (winner ? " · " + winner.name : "")) : (list.length === 3 ? "Voting is open" : "Choose three verified restaurants to open voting");
+  const totalVotes = list.reduce((sum,r)=>sum+Number(r.votes||0),0);
+  const maxVotes = list.reduce((max,r)=>Math.max(max,Number(r.votes||0)),0);
+  const leaders = list.filter(r=>maxVotes>0&&Number(r.votes||0)===maxVotes);
+  const allVoted = totalVotes >= data.participants.length;
+  $("#plan-status").textContent = confirmed ? ("Dinner confirmed ✓" + (winner ? " · " + winner.name : "")) : (list.length !== 3 ? "Choose three verified restaurants to open voting" : totalVotes===0 ? "Voting is open · waiting for the first vote" : leaders.length>1 ? ("Voting tie · "+maxVotes+" votes each · more votes needed") : ("Voting is open · "+totalVotes+" vote"+(totalVotes===1?"":"s")+" cast"));
   $("#plan-status").classList.toggle("confirmed", confirmed);
+  $("#plan-status").classList.toggle("tied", !confirmed && leaders.length>1);
+  $("#plan-status").classList.toggle("confirmed", confirmed);
+  $("#session-vote-summary").textContent = list.length===3 ? (totalVotes+" of "+data.participants.length+" participant votes recorded") : "";
   $("#session-members").innerHTML = data.participants.map(p => '<span class="member-chip">'+escapeHtml(p.display_name)+(p.role==="organiser"?" · organiser":"")+'</span>').join("");
   $("#current-plan").hidden = false;
   $("#restaurant-list").innerHTML = list.length ? list.map(r =>
     '<article class="restaurant-card"><div><h3>'+escapeHtml(r.name)+'</h3><p>'+escapeHtml([r.area,r.cuisine,r.price_band].filter(Boolean).join(" · "))+'</p>' +
     (r.source_url?'<a class="source-link" href="'+escapeHtml(r.source_url)+'" target="_blank" rel="noopener">Verification source ↗</a>':"") +
-    '</div><div class="vote-side"><span class="vote-count">'+Number(r.votes||0)+' votes</span><label><input type="radio" name="restaurant-choice" value="'+escapeHtml(r.id)+'" '+(r.my_vote===r.id?"checked":"")+(confirmed?" disabled":"")+'> '+(confirmed?"Voting closed":"Vote")+'</label>'+(data.participant.role==="organiser"&&!confirmed?'<button type="button" class="confirm-restaurant" data-id="'+escapeHtml(r.id)+'">Confirm this restaurant</button>':(s.confirmed_restaurant_id===r.id?'<b class="winner-label">Chosen restaurant ✓</b>':""))+'</div></article>'
+    '</div><div class="vote-side"><span class="vote-count">'+Number(r.votes||0)+' votes</span><label><input type="radio" name="restaurant-choice" value="'+escapeHtml(r.id)+'" '+(r.my_vote===r.id?"checked":"")+(confirmed?" disabled":"")+'> '+(confirmed?"Voting closed":"Vote")+'</label>'+(data.participant.role==="organiser"&&!confirmed&&Number(r.votes||0)===maxVotes&&maxVotes>0&&leaders.length===1?'<span class="winner-label">Current leader</span>':(s.confirmed_restaurant_id===r.id?'<b class="winner-label">Chosen restaurant ✓</b>':""))+'</div></article>'
   ).join("") : '<p class="muted-copy">No shortlist has been set yet. The organiser can choose three verified venues below.</p>';
-  $("#restaurant-list").querySelectorAll(".confirm-restaurant").forEach(button => button.addEventListener("click", async () => {
-    if(!confirm("Confirm "+button.dataset.id+" as the restaurant? Voting will close for everyone.")) return;
-    button.disabled=true;button.textContent="Confirming…";
-    try {
-      await api("/api/sessions/"+encodeURIComponent(id)+"/confirm",{method:"POST",headers:{Authorization:"Bearer "+token},body:JSON.stringify({restaurant_id:button.dataset.id})});
-      await loadSession(id);setFeedback("Restaurant confirmed. Voting is now closed.");
-    } catch(e) { setFeedback(e.message);button.disabled=false;button.textContent="Confirm this restaurant"; }
-  }));
+  const confirmButton=$("#confirm-highest-vote");
+  if(confirmButton){
+    confirmButton.hidden=!(data.participant.role==="organiser"&&!confirmed&&maxVotes>0&&leaders.length===1);
+    confirmButton.disabled=!(maxVotes>0&&leaders.length===1);
+    confirmButton.textContent=leaders.length===1&&maxVotes>0?"Confirm highest-voted restaurant · "+leaders[0].name:"Waiting for a clear vote leader";
+    confirmButton.onclick=async()=>{
+      if(!confirm("Confirm the highest-voted restaurant ("+leaders[0].name+")? Voting will close for everyone."))return;
+      confirmButton.disabled=true;confirmButton.textContent="Confirming…";
+      try{
+        const result=await api("/api/sessions/"+encodeURIComponent(id)+"/confirm",{method:"POST",headers:{Authorization:"Bearer "+token},body:JSON.stringify({})});
+        await loadSession(id);setFeedback("Highest-voted restaurant confirmed. Voting is now closed.");
+      }catch(e){setFeedback(e.message);confirmButton.disabled=false;confirmButton.textContent="Confirm highest-voted restaurant";}
+    };
+  }
   $("#restaurant-list").querySelectorAll('input[name="restaurant-choice"]').forEach(input => input.addEventListener("change", async () => {
     try { await api("/api/sessions/"+encodeURIComponent(id)+"/votes",{method:"POST",headers:{Authorization:"Bearer "+token},body:JSON.stringify({restaurant_id:input.value})}); setFeedback("Your vote has been saved for everyone."); await loadSession(id); }
     catch(e) { setFeedback(e.message); }
