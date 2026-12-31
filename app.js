@@ -46,7 +46,7 @@ async function loadSession(id) {
   const leaders = list.filter(r=>maxVotes>0&&Number(r.votes||0)===maxVotes);
   const allVoted = totalVotes >= data.participants.length;
   const remainingVotes = Math.max(0,data.participants.length-totalVotes);
-  $("#plan-status").textContent = confirmed ? ("Dinner confirmed ✓" + (winner ? " · " + winner.name : "")) : (list.length !== 3 ? "Choose three nearby restaurants to open voting" : remainingVotes>0 ? ("Waiting for "+remainingVotes+" more vote"+(remainingVotes===1?"":"s")) : leaders.length>1 ? ("Voting tie · "+maxVotes+" votes each · change a vote to break the tie") : ("All votes are in · "+maxVotes+" vote"+(maxVotes===1?"":"s")+" for the current leader"));
+  $("#plan-status").textContent = confirmed ? ("Dinner confirmed ✓" + (winner ? " · " + winner.name : "")) : (list.length !== 5 ? "Choose five nearby restaurants to open voting" : remainingVotes>0 ? ("Waiting for "+remainingVotes+" more vote"+(remainingVotes===1?"":"s")) : leaders.length>1 ? ("Voting tie · "+maxVotes+" votes each · change a vote to break the tie") : ("All votes are in · "+maxVotes+" vote"+(maxVotes===1?"":"s")+" for the current leader"));
   $("#plan-status").classList.toggle("confirmed", confirmed);
   $("#plan-status").classList.toggle("tied", !confirmed && leaders.length>1);
   $("#plan-status").classList.toggle("confirmed", confirmed);
@@ -105,10 +105,9 @@ $("#session-form").addEventListener("submit", async event=>{
     if(String(d.get("date")||"") < localDateString()) throw new Error("Choose today or a future date.");
     submitButton.disabled=true;submitButton.textContent="Finding nearby restaurants…";
     const station=String(d.get("area")).trim();
-    const cuisine="";
-    let shortlist=[];
+        let shortlist=[];
     try {
-      const imported=await api("/api/discovery/import",{method:"POST",body:JSON.stringify({station,cuisine,budget:String(d.get("budget")||"")})});
+      const imported=await api("/api/discovery/import",{method:"POST",body:JSON.stringify({station,budget:String(d.get("budget")||"")})});
       shortlist=(imported.restaurants||[]).slice(0,5);
     } catch (discoveryError) {
       console.warn("Live OpenStreetMap discovery unavailable; trying D1 fallback.",discoveryError);
