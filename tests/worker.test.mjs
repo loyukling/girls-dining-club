@@ -122,13 +122,13 @@ function setup(overpassStatus=200) {
   return {db,call,getUpstreamCalls:()=>upstreamCalls};
 }
 
-test("MRT discovery returns five cuisine-independent OSM candidates and caches the GET result",async()=>{
+test("MRT discovery returns restaurant candidates for a three-option shortlist and caches the GET result",async()=>{
   const ctx=setup();
   const first=await ctx.call("/api/discovery/restaurants?station=Bugis");
   assert.equal(first.status,200);
   const data=await first.json();
   assert.ok([1500,3000,5000].includes(data.radius_m));
-  assert.ok(data.restaurants.length>=5);
+  assert.ok(data.restaurants.length>=3);
   assert.ok(data.attribution.includes("OpenStreetMap contributors"));
   assert.ok(data.restaurants.every(x=>x.source_url.startsWith("https://www.openstreetmap.org/")));
   const second=await ctx.call("/api/discovery/restaurants?station=Bugis");
@@ -153,7 +153,7 @@ test("OSM import stays needs_verification and the existing shortlist-vote-confir
   const importedResponse=await ctx.call("/api/discovery/import","POST",{station:"Bugis",cuisine:"",budget:"Under $30"});
   assert.equal(importedResponse.status,201);
   const imported=await importedResponse.json();
-  assert.equal(imported.restaurants.length,5);
+  assert.equal(imported.restaurants.length,3);
   assert.ok(imported.restaurants.every(x=>x.verification_status==="needs_verification"));
   const ids=imported.restaurants.map(x=>x.id);
   assert.ok(ctx.db.restaurants.get(ids[0]).verification_status==="needs_verification");
@@ -166,7 +166,7 @@ test("OSM import stays needs_verification and the existing shortlist-vote-confir
   const created=await createdResponse.json();
   const organiser=created.invites[0],member=created.invites[1];
   const shortlistResponse=await ctx.call("/api/sessions/"+created.session_id+"/shortlist","POST",{restaurant_ids:ids},organiser.token);
-  assert.equal(shortlistResponse.status,200,"Five OSM needs_verification records must be allowed into the shortlist");
+  assert.equal(shortlistResponse.status,200,"Three OSM needs_verification records must be allowed into the shortlist");
 
   const firstVote=await ctx.call("/api/sessions/"+created.session_id+"/votes","POST",{restaurant_id:ids[0]},organiser.token);
   const secondVote=await ctx.call("/api/sessions/"+created.session_id+"/votes","POST",{restaurant_id:ids[1]},member.token);
