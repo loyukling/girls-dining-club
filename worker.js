@@ -107,7 +107,7 @@ if(u.pathname==="/api/discovery/import"&&req.method==="POST"){
  if(selected.length<3){
   const directory=await env.DB.prepare("SELECT id,name,address,area,cuisine,price_band,website_url,source_url,verification_status FROM restaurants WHERE verification_status='verified' AND area=? ORDER BY last_verified_at DESC,name LIMIT 60").bind(station).all();
   const cap=budgetCap(budget);
-  const priceValue=value=>{const match=String(value||"").match(/(?:S\\$|SGD\\s*)(\\d+(?:\\.\\d+)?)/i);return match?Number(match[1]):null;};
+  const priceValue=value=>{const match=String(value||"").match(/(?:S\$|SGD\s*)(\d+(?:\.\d+)?)/i);return match?Number(match[1]):null;};
   const candidates=(directory.results||[]).map(r=>({...r,price_value:priceValue(r.price_band),distance_m:999999,source:"d1"}));
   candidates.sort((a,b)=>{
    const rank=x=>x.price_value===null?1:x.price_value<=cap?0:2;
