@@ -3,7 +3,7 @@
 A group dining planner for discovering Singapore restaurants, voting together and coordinating dinner dates.
 
 ## Scope
-- Anyone can create a dining session with date, time, preferred **Singapore MRT station**, budget, cuisine and attendees; the creator's first participant invite is the organiser credential.
+- Anyone can create a dining session with date, time, preferred **Singapore MRT station**, budget, cuisine and attendees. No account or organiser key is required; the first participant invite is the organiser credential.
 - Shortlist exactly three restaurant candidates for each planning round.
 - Collect participant votes and let the organiser confirm the restaurant.
 - Export an `.ics` invitation compatible with Apple Calendar, Google Calendar and Outlook.
@@ -51,8 +51,8 @@ The dedicated backend is deployed as `girls-dining-club-api` and uses the dedica
 - API base: `https://girls-dining-club-api.krystaloyukling.workers.dev`
 - Health check: `GET /health`
 - Restaurant directory: `GET /api/restaurants?q=&area=&cuisine=`
-- Add restaurant: `POST /api/restaurants` with `X-Organizer-Key`
-- Create session: `POST /api/sessions` with `X-Organizer-Key`
+- Add restaurant suggestion: `POST /api/restaurants` (public; saved as `needs_verification`)
+- Create session: `POST /api/sessions` (public; first participant receives the organiser invite)
 - Read session: `GET /api/sessions/:id` with `Authorization: Bearer <member-invite-token>`
 - Cast/update vote: `POST /api/sessions/:id/votes` with a member bearer token
 - Set exactly three verified venues: `POST /api/sessions/:id/shortlist` with the organiser bearer token
@@ -66,4 +66,4 @@ The directory supports a shared, source-linked catalogue. New entries default to
 
 ### Security boundaries
 
-The browser stores a participant invite token in session storage for the current tab. Anyone possessing a participant link can act as that participant, so links must be shared privately. Anyone can create sessions and submit restaurant suggestions. Public restaurant submissions are always stored as `needs_verification`; only a trusted review process should mark them verified. Before broad public promotion, add Turnstile or equivalent bot protection, durable rate limiting for session creation and restaurant suggestions, invite revocation, and an explicit privacy/retention notice.
+The browser stores a participant invite token in session storage for the current tab. Anyone possessing a participant link can act as that participant, so links must be shared privately. Anyone can create sessions and submit restaurant suggestions. Public restaurant submissions are always stored as `needs_verification`; only a trusted review process should mark them verified. Keep the experience low-friction; consider lightweight rate limiting and publish a clear privacy/retention notice before wider promotion. Do not require accounts or membership.
