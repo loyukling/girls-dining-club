@@ -20,7 +20,8 @@ jobs:
         with:
           node-version: 22
       - name: Check JavaScript syntax
-        run: node --check app.js
+        run: |
+          node --check app.js
           node --check worker.js
       - name: Check critical user-flow hooks
         run: |
@@ -36,6 +37,7 @@ jobs:
             assert.ok(js.includes(marker), 'Missing flow implementation: ' + marker);
           }
           assert.ok(js.includes('/api/discovery/import') && js.includes('shortlist.map(r=>r.id)'), 'Missing OpenStreetMap discovery and automatic MRT-based shortlist generation');
+          assert.ok(js.includes('budget:String(d.get("budget")||"")'), 'Budget is not passed to OSM import');
           const worker = readFileSync('worker.js', 'utf8');
           assert.ok(worker.includes('const STATIONS=') && worker.includes('around:1500,'), 'Missing MRT coordinate catalogue or 1.5 km search radius');
           assert.ok(worker.includes('overpass.private.coffee/api/interpreter'), 'Missing configured Overpass endpoint');
