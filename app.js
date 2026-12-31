@@ -20,7 +20,7 @@ function inviteUrl(sessionId, token) {
   const u = new URL(location.href);
   u.search = "";
   u.searchParams.set("session", sessionId);
-  u.searchParams.set("invite", token);
+  u.hash = "invite=" + encodeURIComponent(token);
   return u.toString();
 }
 function singaporeUtc(date,time) {
@@ -125,7 +125,7 @@ $("#copy-plan").addEventListener("click",async()=>{if(!activeSession)return;cons
 (async()=>{
   try { await api("/health");$("#api-status").textContent="Club API connected · shared data enabled";$("#api-status").classList.add("connected"); }
   catch(e) { $("#api-status").textContent="API unavailable: "+e.message;$("#api-status").classList.add("disconnected"); }
-  const params=new URLSearchParams(location.search),id=params.get("session"),invite=params.get("invite");
+  const params=new URLSearchParams(location.search),fragment=new URLSearchParams(location.hash.slice(1)),id=params.get("session"),invite=fragment.get("invite");
   if(id&&invite){sessionStorage.setItem(tokenKey(id),invite);history.replaceState({},document.title,location.pathname+"?session="+encodeURIComponent(id));}
   if(id){try{await loadSession(id);}catch(e){setFeedback(e.message);$("#current-plan").hidden=false;}}
   await searchRestaurants();
