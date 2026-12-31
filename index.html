@@ -11,12 +11,12 @@
 <label>Preferred MRT station<input name="area" list="mrt-stations" placeholder="e.g. Bugis" autocomplete="off"><small class="field-hint">Choose the nearest MRT station for the dinner area.</small></label>
 <label>Budget per person<select name="budget"><option>Under $30</option><option selected>$30–$50</option><option>$50–$80</option><option>$80–$120</option><option>$120+</option></select></label>
 <label class="wide">Cuisine or mood<input name="cuisine" maxlength="100" placeholder="e.g. Italian, Japanese, pretty café, anything!"></label>
-<label class="wide">Who's coming?<input name="members" maxlength="240" value="Girl 1, Girl 2, Girl 3" placeholder="Names separated by commas"></label>
-<div class="wide actions"><p>Each member receives a private invite link. The first name is the organiser and can manage the shortlist.</p><button type="submit">Create shared dinner →</button></div>
+<label class="wide">Who's coming?<input name="members" maxlength="240" placeholder="Names separated by commas (first person organises)" required></label>
+<div class="wide actions"><p>Each person gets a private invite link. The first person is the organiser and can choose the shortlist and confirm the restaurant.</p><button type="submit" id="create-session-button">Create dinner plan →</button></div><p id="create-feedback" class="feedback wide" role="status" aria-live="polite"></p>
 </form></section>
 
 <section class="section" id="current-plan" hidden><div class="heading"><div><p class="eyebrow">THE PLAN</p><h2 id="plan-title">Our dinner</h2></div><small>02 / VOTE</small></div><div class="panel">
-<p id="plan-meta" class="meta"></p><div id="session-members" class="member-strip"></div>
+<p id="plan-meta" class="meta"></p><p id="plan-status" class="plan-status" role="status" aria-live="polite"></p><div id="session-members" class="member-strip"></div>
 <div id="invite-area" class="invite-area" hidden><b>Private member invitations</b><p>Share each link with the matching person. Anyone with a link can vote as that member, so send it privately.</p><div id="invite-links"></div></div>
 <div class="notice"><b>Restaurant shortlist</b><p>Three verified venues are required before voting opens. Your vote is saved to the shared database.</p></div><div id="restaurant-list" class="restaurant-list"></div>
 <div class="actions-row"><button id="export-ics" type="button" class="secondary">Add to calendar (.ics) ↓</button><button id="copy-plan" type="button" class="plain">Copy plan details</button><button id="refresh-plan" type="button" class="plain">Refresh votes ↻</button></div><p id="feedback" role="status" class="feedback"></p></div></section>
