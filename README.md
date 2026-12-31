@@ -62,7 +62,7 @@ The Worker stores only SHA-256 hashes of participant invite tokens. No organiser
 
 ### Restaurant verification
 
-Restaurant discovery is an internal workflow, not a public directory page. The Worker uses fixed Singapore MRT station coordinates and the public Overpass API to find `amenity=restaurant` records within 1 km. Results are sorted by distance and cached at the Worker edge where supported. Three candidates are imported into the existing D1 restaurant table for the voting shortlist, with OpenStreetMap object links retained as sources. OSM listings are community-maintained and do not guarantee current opening status or booking availability. The UI provides OpenStreetMap attribution under the ODbL. No Google Places API, Google Cloud billing, API key or paid restaurant-data API is used. The existing monthly Cloudflare Cron Trigger is unchanged.
+Restaurant discovery is an internal workflow, not a public directory page. The Worker uses fixed Singapore MRT station coordinates (from public URA/LTA station data distributed under the Singapore Open Data Licence) and the public Overpass API to find `amenity=restaurant` records within 1 km. Results are sorted by distance and cached at the Worker edge where supported. Three candidates are imported into the existing D1 restaurant table for the voting shortlist, with OpenStreetMap object links retained as sources. OSM listings are community-maintained and do not guarantee current opening status or booking availability. The UI provides OpenStreetMap attribution under the ODbL. No Google Places API, Google Cloud billing, API key or paid restaurant-data API is used. The existing monthly Cloudflare Cron Trigger is unchanged.
 
 ### Security boundaries
 
