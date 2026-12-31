@@ -39,21 +39,33 @@ async function loadSession(id) {
   const s = data.session;
   $("#plan-title").textContent = s.title;
   $("#plan-meta").textContent = [s.dinner_date,s.dinner_time + " Singapore time",s.area,s.budget,s.cuisine].filter(Boolean).join(" · ");
+  const confirmed = s.status === "confirmed";
+  const list = data.restaurants || [];
+  const winner = list.find(r => r.id === s.confirmed_restaurant_id);
+  $("#plan-status").textContent = confirmed ? ("Dinner confirmed ✓" + (winner ? " · " + winner.name : "")) : (list.length === 3 ? "Voting is open" : "Choose three verified restaurants to open voting");
+  $("#plan-status").classList.toggle("confirmed", confirmed);
   $("#session-members").innerHTML = data.participants.map(p => '<span class="member-chip">'+escapeHtml(p.display_name)+(p.role==="organiser"?" · organiser":"")+'</span>').join("");
   $("#current-plan").hidden = false;
-  const list = data.restaurants || [];
   $("#restaurant-list").innerHTML = list.length ? list.map(r =>
     '<article class="restaurant-card"><div><h3>'+escapeHtml(r.name)+'</h3><p>'+escapeHtml([r.area,r.cuisine,r.price_band].filter(Boolean).join(" · "))+'</p>' +
     (r.source_url?'<a class="source-link" href="'+escapeHtml(r.source_url)+'" target="_blank" rel="noopener">Verification source ↗</a>':"") +
-    '</div><div class="vote-side"><span class="vote-count">'+Number(r.votes||0)+' votes</span><label><input type="radio" name="restaurant-choice" value="'+escapeHtml(r.id)+'" '+(r.my_vote===r.id?"checked":"")+'> Vote</label></div></article>'
+    '</div><div class="vote-side"><span class="vote-count">'+Number(r.votes||0)+' votes</span><label><input type="radio" name="restaurant-choice" value="'+escapeHtml(r.id)+'" '+(r.my_vote===r.id?"checked":"")+(confirmed?" disabled":"")+'> '+(confirmed?"Voting closed":"Vote")+'</label>'+(data.participant.role==="organiser"&&!confirmed?'<button type="button" class="confirm-restaurant" data-id="'+escapeHtml(r.id)+'">Confirm this restaurant</button>':(s.confirmed_restaurant_id===r.id?'<b class="winner-label">Chosen restaurant ✓</b>':""))+'</div></article>'
   ).join("") : '<p class="muted-copy">No shortlist has been set yet. The organiser can choose three verified venues below.</p>';
+  $("#restaurant-list").querySelectorAll(".confirm-restaurant").forEach(button => button.addEventListener("click", async () => {
+    if(!confirm("Confirm "+button.dataset.id+" as the restaurant? Voting will close for everyone.")) return;
+    button.disabled=true;button.textContent="Confirming…";
+    try {
+      await api("/api/sessions/"+encodeURIComponent(id)+"/confirm",{method:"POST",headers:{Authorization:"Bearer "+token},body:JSON.stringify({restaurant_id:button.dataset.id})});
+      await loadSession(id);setFeedback("Restaurant confirmed. Voting is now closed.");
+    } catch(e) { setFeedback(e.message);button.disabled=false;button.textContent="Confirm this restaurant"; }
+  }));
   $("#restaurant-list").querySelectorAll('input[name="restaurant-choice"]').forEach(input => input.addEventListener("change", async () => {
     try { await api("/api/sessions/"+encodeURIComponent(id)+"/votes",{method:"POST",headers:{Authorization:"Bearer "+token},body:JSON.stringify({restaurant_id:input.value})}); setFeedback("Your vote has been saved for everyone."); await loadSession(id); }
     catch(e) { setFeedback(e.message); }
   }));
   $("#export-ics").disabled = false;
   $("#copy-plan").disabled = false;
-  $("#apply-shortlist").disabled = !(data.participant.role==="organiser" && selectedRestaurantIds.size===3);
+  $("#apply-shortlist").disabled = !(data.participant.role==="organiser" && selectedRestaurantIds.size===3 && !confirmed);
   return data;
 }
 
@@ -77,7 +89,7 @@ function renderRestaurants(restaurants) {
     else selectedRestaurantIds.delete(c.value);
     $("#shortlist-count").textContent="Selected "+selectedRestaurantIds.size+" of 3 verified venues.";
     const isOrganiser=activeSession && activeSession.participant.role==="organiser";
-    $("#apply-shortlist").disabled=!(isOrganiser && selectedRestaurantIds.size===3);
+    $("#apply-shortlist").disabled=!(isOrganiser && selectedRestaurantIds.size===3 && activeSession.session.status!=="confirmed");
   }));
   $("#shortlist-count").textContent="Selected "+selectedRestaurantIds.size+" of 3 verified venues.";
 }
@@ -88,6 +100,9 @@ $("#session-form").addEventListener("submit", async event=>{
   const d=new FormData(form);
   const names=String(d.get("members")||"").split(",").map(x=>x.trim()).filter(Boolean);
   try {
+    if(!names.length) throw new Error("Add at least one participant name.");
+    if(String(d.get("date")||"") < localDateString()) throw new Error("Choose today or a future date.");
+    const submitButton=$("#create-session-button");submitButton.disabled=true;submitButton.textContent="Creating your dinner…";
     const data=await api("/api/sessions",{method:"POST",headers:{},body:JSON.stringify({title:d.get("title"),date:d.get("date"),time:d.get("time"),area:d.get("area"),budget:d.get("budget"),cuisine:d.get("cuisine"),members:names})});
     activeSessionId=data.session_id;
     sessionStorage.setItem(tokenKey(activeSessionId),data.invites[0].token);
@@ -96,10 +111,10 @@ $("#session-form").addEventListener("submit", async event=>{
     $("#invite-area").hidden=false;
     $("#invite-links").querySelectorAll(".copy-invite").forEach(b=>b.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(currentInviteLinks[Number(b.dataset.index)].url);b.textContent="Copied ✓";}catch{b.textContent="Copy blocked";}}));
     await loadSession(activeSessionId);
-    setFeedback("Shared dinner created. Copy each private invite link and send it only to that member.");
+    setFeedback("Dinner plan created. Copy each private invite link and send it only to that person."); $("#create-feedback").textContent="Your dinner plan is ready. Share each private invite link with the matching person.";
     $("#current-plan").scrollIntoView({behavior:"smooth",block:"start"});
     form.reset();
-  } catch(e) { alert(e.message); }
+  } catch(e) { $("#create-feedback").textContent=e.message; } finally { const b=$("#create-session-button");b.disabled=false;b.textContent="Create dinner plan →"; }
 });
 
 $("#search-form").addEventListener("submit",searchRestaurants);
@@ -107,7 +122,7 @@ $("#restaurant-form").addEventListener("submit",async event=>{
   event.preventDefault();const form=event.currentTarget;const d=new FormData(form);
   try {
     const result=await api("/api/restaurants",{method:"POST",headers:{},body:JSON.stringify({name:d.get("name"),address:d.get("address"),area:d.get("area"),cuisine:d.get("cuisine"),price_band:d.get("price_band"),website_url:d.get("website_url"),source_url:d.get("source_url"),verification_status:d.get("verification_status")})});
-    form.reset();alert("Restaurant added: "+result.verification_status);await searchRestaurants();
+    form.reset();setFeedback("Suggestion received. It will appear in search after verification.");await searchRestaurants();
   } catch(e) { alert(e.message); }
 });
 $("#apply-shortlist").addEventListener("click",async()=>{
@@ -122,6 +137,8 @@ $("#export-ics").addEventListener("click",()=>{
   const blob=new Blob([lines.join("\r\n")+"\r\n"],{type:"text/calendar;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="girls-dining-club-"+s.dinner_date+".ics";a.click();URL.revokeObjectURL(url);
 });
 $("#copy-plan").addEventListener("click",async()=>{if(!activeSession)return;const s=activeSession.session;const t=[s.title,s.dinner_date+" at "+s.dinner_time+" (Singapore time)",s.area,"Budget: "+s.budget,"Cuisine: "+s.cuisine].join("\n");try{await navigator.clipboard.writeText(t);setFeedback("Dinner details copied.");}catch{setFeedback("Clipboard access was blocked.");}});
+function localDateString(){const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");}
+$("#session-form").elements.date.min=localDateString();
 (async()=>{
   try { await api("/health");$("#api-status").textContent="Club API connected · shared data enabled";$("#api-status").classList.add("connected"); }
   catch(e) { $("#api-status").textContent="API unavailable: "+e.message;$("#api-status").classList.add("disconnected"); }
