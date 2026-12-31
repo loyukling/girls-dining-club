@@ -4,6 +4,7 @@ const hex=b=>Array.from(new Uint8Array(b)).map(x=>x.toString(16).padStart(2,"0")
 const hash=async s=>hex(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s)));
 const token=()=>{const b=crypto.getRandomValues(new Uint8Array(32));return btoa(String.fromCharCode(...b)).replaceAll("+","-").replaceAll("/","_").replaceAll("=","");};
 const clean=(v,n=120)=>typeof v==="string"?v.trim().slice(0,n):"";
+const safeWebsite=v=>{try{const u=new URL(clean(v,500));return u.protocol==="https:"||u.protocol==="http:"?u.toString():"";}catch{return "";}};
 const body=async r=>{try{return await r.json()}catch{return null}};
 
 const STATIONS={
@@ -40,11 +41,11 @@ const normalizeOsm=(el,point,station)=>{
  const t=el.tags||{},lat=Number(el.lat??el.center?.lat),lon=Number(el.lon??el.center?.lon),type=el.type;
  if(!t.name||!Number.isFinite(lat)||!Number.isFinite(lon)||!["node","way","relation"].includes(type)||!el.id)return null;
  const address=[t["addr:housenumber"],t["addr:street"],t["addr:unit"],t["addr:postcode"]].filter(Boolean).join(" ");
- return {osm_type:type,osm_id:Number(el.id),name:clean(t.name,120),address:clean(address,200),area:station,cuisine:clean(t.cuisine,80),website_url:clean(t.website||t["contact:website"],500),opening_hours:clean(t.opening_hours,120),distance_m:Math.round(osmDistance(point,[lat,lon])),source_url:"https://www.openstreetmap.org/"+type+"/"+el.id};
+ return {osm_type:type,osm_id:Number(el.id),name:clean(t.name,120),address:clean(address,200),area:station,cuisine:clean(t.cuisine,80),website_url:safeWebsite(t.website||t["contact:website"]),opening_hours:clean(t.opening_hours,120),distance_m:Math.round(osmDistance(point,[lat,lon])),source_url:"https://www.openstreetmap.org/"+type+"/"+el.id};
 };
-async function discoverOsm(station,cuisine){
+async function discoverOsm(station,cuisine,origin){
  const point=STATIONS[station];if(!point)return {error:"Choose a supported Singapore MRT station.",status:400};
- const key=new Request("https://gdc-osm-cache.invalid/"+encodeURIComponent(station.toLowerCase())+"/"+encodeURIComponent(cuisine.toLowerCase()));
+ const key=new Request(origin+"/__osm-cache/"+encodeURIComponent(station.toLowerCase())+"/"+encodeURIComponent(cuisine.toLowerCase()));
  try{const cached=await caches.default.match(key);if(cached){const cachedData=await cached.clone().json();return {response:cached,hit:true,items:cachedData.restaurants||[]};}}catch{}
  let upstream;try{upstream=await fetch("https://overpass.private.coffee/api/interpreter",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded;charset=UTF-8","User-Agent":"GirlsDiningClub/1.0 (Singapore community dining poll)"},body:"data="+encodeURIComponent(buildOverpassQuery(point[0],point[1])),signal:AbortSignal.timeout(18000)});}catch{return {error:"Restaurant discovery is temporarily unavailable. Please try again shortly.",status:503};}
  if(!upstream.ok)return {error:upstream.status===429?"OpenStreetMap discovery is busy. Please wait and try again.":"Restaurant discovery is temporarily unavailable. Please try again later.",status:upstream.status===429?429:503};
@@ -62,14 +63,14 @@ export default {async scheduled(controller,env){await env.DB.prepare("UPDATE res
 
 if(u.pathname==="/api/discovery/restaurants"&&req.method==="GET"){
  const station=clean(u.searchParams.get("station"),80),cuisine=clean(u.searchParams.get("cuisine"),80);
- const found=await discoverOsm(station,cuisine);if(found.error)return out({error:found.error},found.status,h);
+ const found=await discoverOsm(station,cuisine,u.origin);if(found.error)return out({error:found.error},found.status,h);
  const headers=new Headers(found.response.headers);for(const [k,v] of Object.entries(h))headers.set(k,v);headers.set("X-Discovery-Cache",found.hit?"HIT":"MISS");
  return new Response(found.response.body,{status:200,headers});
 }
 if(u.pathname==="/api/discovery/import"&&req.method==="POST"){
  const b=await body(req),station=clean(b&&b.station,80),cuisine=clean(b&&b.cuisine,80);
  if(!STATIONS[station])return out({error:"Choose a supported Singapore MRT station."},400,h);
- const found=await discoverOsm(station,cuisine);if(found.error)return out({error:found.error},found.status||503,h);
+ const found=await discoverOsm(station,cuisine,u.origin);if(found.error)return out({error:found.error},found.status||503,h);
  const items=(found.items||[]).slice(0,3);if(items.length!==3)return out({error:"Fewer than three suitable OpenStreetMap restaurants were found near this station. Try another station or cuisine."},422,h);
  const stmts=[];
  for(const item of items){
