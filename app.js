@@ -2,7 +2,6 @@ const API_BASE = "https://girls-dining-club-api.krystaloyukling.workers.dev";
 const $ = (selector) => document.querySelector(selector);
 let activeSessionId = null;
 let activeSession = null;
-let selectedRestaurantIds = new Set();
 let currentInviteLinks = [];
 
 const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -70,7 +69,7 @@ async function loadSession(id) {
     '<article class="restaurant-card"><div><h3>'+escapeHtml(r.name)+'</h3><p>'+escapeHtml([r.area,r.cuisine,r.price_band].filter(Boolean).join(" · "))+'</p>' +
     (r.source_url?'<a class="source-link" href="'+escapeHtml(r.source_url)+'" target="_blank" rel="noopener">Verification source ↗</a>':"") +
     '</div><div class="vote-side"><span class="vote-count">'+Number(r.votes||0)+' votes</span><label><input type="radio" name="restaurant-choice" value="'+escapeHtml(r.id)+'" '+(r.my_vote===r.id?"checked":"")+(confirmed?" disabled":"")+'> '+(confirmed?"Voting closed":"Vote")+'</label>'+(data.participant.role==="organiser"&&!confirmed&&Number(r.votes||0)===maxVotes&&maxVotes>0&&leaders.length===1?'<span class="winner-label">Current leader</span>':(s.confirmed_restaurant_id===r.id?'<b class="winner-label">Chosen restaurant ✓</b>':""))+'</div></article>'
-  ).join("") : '<p class="muted-copy">No shortlist has been set yet. The organiser can choose three verified venues below.</p>';
+  ).join("") : '<p class="muted-copy">No restaurant shortlist is available for this dinner yet.</p>';
   const confirmButton=$("#confirm-highest-vote");
   if(confirmButton){
     confirmButton.hidden=!(data.participant.role==="organiser"&&!confirmed&&allVoted&&maxVotes>0&&leaders.length===1);
@@ -91,33 +90,7 @@ async function loadSession(id) {
   }));
   $("#export-ics").disabled = false;
   $("#copy-plan").disabled = false;
-  $("#apply-shortlist").disabled = !(data.participant.role==="organiser" && selectedRestaurantIds.size===3 && !confirmed);
   return data;
-}
-
-async function searchRestaurants(event) {
-  if(event) event.preventDefault();
-  const d=new FormData($("#search-form"));
-  const params=new URLSearchParams();
-  for(const key of ["q","area","cuisine"]) if(String(d.get(key)||"").trim()) params.set(key,String(d.get(key)).trim());
-  $("#discovery-results").innerHTML='<p class="muted-copy">Searching the verified directory…</p>';
-  try {
-    const data=await api("/api/restaurants?"+params.toString());
-    renderRestaurants(data.restaurants||[]);
-  } catch(e) { $("#discovery-results").innerHTML='<p class="error-text">'+escapeHtml(e.message)+'</p>'; }
-}
-function renderRestaurants(restaurants) {
-  $("#discovery-results").innerHTML=restaurants.length?restaurants.map(r=>
-    '<label class="discovery-card"><input type="checkbox" class="venue-select" value="'+escapeHtml(r.id)+'" '+(selectedRestaurantIds.has(r.id)?"checked":"")+'><span class="venue-info"><b>'+escapeHtml(r.name)+'</b><small>'+escapeHtml([r.area,r.cuisine,r.price_band].filter(Boolean).join(" · "))+'</small><small>Verified '+escapeHtml((r.last_verified_at||"").slice(0,10))+(r.source_url?' · <a href="'+escapeHtml(r.source_url)+'" target="_blank" rel="noopener">source ↗</a>':"")+'</small></span></label>'
-  ).join(""):'<p class="muted-copy">No verified venues match yet. Add a restaurant below after checking its source.</p>';
-  $("#discovery-results").querySelectorAll(".venue-select").forEach(c=>c.addEventListener("change",()=>{
-    if(c.checked) { if(selectedRestaurantIds.size>=3){c.checked=false;return;} selectedRestaurantIds.add(c.value); }
-    else selectedRestaurantIds.delete(c.value);
-    $("#shortlist-count").textContent="Selected "+selectedRestaurantIds.size+" of 3 verified venues.";
-    const isOrganiser=activeSession && activeSession.participant.role==="organiser";
-    $("#apply-shortlist").disabled=!(isOrganiser && selectedRestaurantIds.size===3 && activeSession.session.status!=="confirmed");
-  }));
-  $("#shortlist-count").textContent="Selected "+selectedRestaurantIds.size+" of 3 verified venues.";
 }
 
 $("#session-form").addEventListener("submit", async event=>{
@@ -136,26 +109,15 @@ $("#session-form").addEventListener("submit", async event=>{
     $("#invite-links").innerHTML=currentInviteLinks.map((x,i)=>'<div class="invite-row"><span><b>'+escapeHtml(x.name)+'</b><small>'+escapeHtml(x.role)+'</small></span><button type="button" class="copy-invite" data-index="'+i+'">Copy private link</button></div>').join("");
     $("#invite-area").hidden=false;
     $("#invite-links").querySelectorAll(".copy-invite").forEach(b=>b.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(currentInviteLinks[Number(b.dataset.index)].url);b.textContent="Copied ✓";}catch{b.textContent="Copy blocked";}}));
+    await api("/api/sessions/"+encodeURIComponent(activeSessionId)+"/shortlist",{method:"POST",headers:{Authorization:"Bearer "+data.invites[0].token},body:JSON.stringify({restaurant_ids:shortlist.map(r=>r.id)})});
     await loadSession(activeSessionId);
-    setFeedback("Dinner plan created. Copy each private invite link and send it only to that person."); $("#create-feedback").textContent="Your dinner plan is ready. Share each private invite link with the matching person.";
+    setFeedback("Dinner plan created with three nearby verified restaurants. ");
+ Copy each private invite link and send it only to that person."); $("#create-feedback").textContent="Your dinner plan is ready. Share each private invite link with the matching person.";
     $("#current-plan").scrollIntoView({behavior:"smooth",block:"start"});
     form.reset();
   } catch(e) { $("#create-feedback").textContent=e.message; } finally { const b=$("#create-session-button");b.disabled=false;b.textContent="Create dinner plan →"; }
 });
 
-$("#search-form").addEventListener("submit",searchRestaurants);
-$("#restaurant-form").addEventListener("submit",async event=>{
-  event.preventDefault();const form=event.currentTarget;const d=new FormData(form);
-  try {
-    const result=await api("/api/restaurants",{method:"POST",headers:{},body:JSON.stringify({name:d.get("name"),address:d.get("address"),area:d.get("area"),cuisine:d.get("cuisine"),price_band:d.get("price_band"),website_url:d.get("website_url"),source_url:d.get("source_url"),verification_status:d.get("verification_status")})});
-    form.reset();setFeedback("Suggestion received. It will appear in search after verification.");await searchRestaurants();
-  } catch(e) { alert(e.message); }
-});
-$("#apply-shortlist").addEventListener("click",async()=>{
-  if(!activeSessionId||!currentToken()||selectedRestaurantIds.size!==3)return;
-  try { await api("/api/sessions/"+encodeURIComponent(activeSessionId)+"/shortlist",{method:"POST",headers:{Authorization:"Bearer "+currentToken()},body:JSON.stringify({restaurant_ids:Array.from(selectedRestaurantIds)})});await loadSession(activeSessionId);setFeedback("The three verified venues are now open for group voting."); }
-  catch(e){setFeedback(e.message);}
-});
 $("#refresh-plan").addEventListener("click",async()=>{try{await loadSession(activeSessionId);setFeedback("Votes refreshed.");}catch(e){setFeedback(e.message);}});
 $("#export-ics").addEventListener("click",()=>{
   if(!activeSession)return;const s=activeSession.session,start=singaporeUtc(s.dinner_date,s.dinner_time),end=new Date(start.getTime()+7200000);
@@ -171,5 +133,4 @@ $("#session-form").elements.date.min=localDateString();
   const params=new URLSearchParams(location.search),fragment=new URLSearchParams(location.hash.slice(1)),id=params.get("session"),invite=fragment.get("invite");
   if(id&&invite){sessionStorage.setItem(tokenKey(id),invite);history.replaceState({},document.title,location.pathname+"?session="+encodeURIComponent(id));}
   if(id){try{await loadSession(id);}catch(e){setFeedback(e.message);$("#current-plan").hidden=false;}}
-  await searchRestaurants();
 })();
