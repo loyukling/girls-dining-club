@@ -31,7 +31,7 @@ jobs:
           for (const id of ['session-form', 'create-session-button', 'create-feedback', 'current-plan', 'plan-status', 'restaurant-list', 'invite-links', 'apply-shortlist']) {
             assert.ok(html.includes('id="' + id + '"'), 'Missing HTML hook: ' + id);
           }
-          for (const marker of ['/api/sessions', '/shortlist', '/votes', '/confirm', 'confirmed_restaurant_id', 'Copy private link', 'Confirm highest-voted restaurant', 'Voting tie']) {
+          for (const marker of ['/api/sessions', '/shortlist', '/votes', '/confirm', 'confirmed_restaurant_id', 'Copy private link', 'Confirm highest-voted restaurant', 'Voting tie', 'Waiting for all votes']) {
             assert.ok(js.includes(marker), 'Missing flow implementation: ' + marker);
           }
           assert.ok(js.includes('data-id=') && js.includes('confirm-restaurant'), 'Missing restaurant confirmation control');
