@@ -34,7 +34,7 @@ jobs:
           for (const marker of ['/api/sessions', '/shortlist', '/votes', '/confirm', 'confirmed_restaurant_id', 'Copy private link', 'Confirm highest-voted restaurant', 'Voting tie', 'Waiting for all votes', 'reservation-followup', 'Find reservation link', 'google.com/search?q=']) {
             assert.ok(js.includes(marker), 'Missing flow implementation: ' + marker);
           }
-          assert.ok(js.includes('directoryParams') && js.includes('shortlist.map(r=>r.id)'), 'Missing automatic MRT-based shortlist generation');
+          assert.ok(js.includes('/api/discovery/import') && js.includes('shortlist.map(r=>r.id)'), 'Missing OpenStreetMap discovery and automatic MRT-based shortlist generation');
           assert.ok(!html.includes('THE RESTAURANT EDIT') && !html.includes('restaurant-form'), 'Public restaurant directory UI should stay hidden');
           console.log('Critical dinner planning, invite, shortlist, vote and confirmation hooks are present.');
           NODE
