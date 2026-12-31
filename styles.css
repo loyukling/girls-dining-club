@@ -11,3 +11,7 @@
 .feedback{line-height:1.6}
 button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--rose-dark);outline-offset:3px}
 @media(max-width:700px){.confirm-restaurant{width:100%}}
+
+.vote-summary{margin:0 0 12px;color:var(--muted);font-size:12px}
+.plan-status.tied{background:#fff3dc;color:#865b16}
+.confirm-button{margin:0 0 18px}
