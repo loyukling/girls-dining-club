@@ -8,7 +8,9 @@ const osmElements = [
   {type:"node",id:810001,lat:1.3001,lon:103.8562,tags:{amenity:"restaurant",name:"Test Bistro A",cuisine:"italian","price_range":"S$18-25",website:"https://example.com/a"}},
   {type:"node",id:810002,lat:1.3002,lon:103.8564,tags:{amenity:"restaurant",name:"Test Bistro B",cuisine:"italian","price_range":"S$20-30"}},
   {type:"node",id:810003,lat:1.3003,lon:103.8565,tags:{amenity:"restaurant",name:"Test Bistro C",cuisine:"italian"}},
-  {type:"node",id:810004,lat:1.3004,lon:103.8566,tags:{amenity:"restaurant",name:"Over Budget",cuisine:"italian","price_range":"S$80-90"}}
+  {type:"node",id:810004,lat:1.3004,lon:103.8566,tags:{amenity:"restaurant",name:"Over Budget","price_range":"S$80-90"}},
+  {type:"node",id:810005,lat:1.3005,lon:103.8567,tags:{amenity:"restaurant",name:"Test Bistro D"}},
+  {type:"node",id:810006,lat:1.3006,lon:103.8568,tags:{amenity:"restaurant",name:"Test Bistro E"}}
 ];
 
 class FakeStatement {
@@ -120,13 +122,13 @@ function setup(overpassStatus=200) {
   return {db,call,getUpstreamCalls:()=>upstreamCalls};
 }
 
-test("MRT discovery returns nearby OSM candidates and caches the GET result",async()=>{
+test("MRT discovery returns five cuisine-independent OSM candidates and caches the GET result",async()=>{
   const ctx=setup();
   const first=await ctx.call("/api/discovery/restaurants?station=Bugis");
   assert.equal(first.status,200);
   const data=await first.json();
-  assert.equal(data.radius_m,1500);
-  assert.ok(data.restaurants.length>=3);
+  assert.ok([1500,3000,5000].includes(data.radius_m));
+  assert.ok(data.restaurants.length>=5);
   assert.ok(data.attribution.includes("OpenStreetMap contributors"));
   assert.ok(data.restaurants.every(x=>x.source_url.startsWith("https://www.openstreetmap.org/")));
   const second=await ctx.call("/api/discovery/restaurants?station=Bugis");
@@ -151,7 +153,7 @@ test("OSM import stays needs_verification and the existing shortlist-vote-confir
   const importedResponse=await ctx.call("/api/discovery/import","POST",{station:"Bugis",cuisine:"",budget:"Under $30"});
   assert.equal(importedResponse.status,201);
   const imported=await importedResponse.json();
-  assert.equal(imported.restaurants.length,3);
+  assert.equal(imported.restaurants.length,5);
   assert.ok(imported.restaurants.every(x=>x.verification_status==="needs_verification"));
   const ids=imported.restaurants.map(x=>x.id);
   assert.ok(ctx.db.restaurants.get(ids[0]).verification_status==="needs_verification");
@@ -164,7 +166,7 @@ test("OSM import stays needs_verification and the existing shortlist-vote-confir
   const created=await createdResponse.json();
   const organiser=created.invites[0],member=created.invites[1];
   const shortlistResponse=await ctx.call("/api/sessions/"+created.session_id+"/shortlist","POST",{restaurant_ids:ids},organiser.token);
-  assert.equal(shortlistResponse.status,200,"OSM needs_verification records must be allowed into the shortlist");
+  assert.equal(shortlistResponse.status,200,"Five OSM needs_verification records must be allowed into the shortlist");
 
   const firstVote=await ctx.call("/api/sessions/"+created.session_id+"/votes","POST",{restaurant_id:ids[0]},organiser.token);
   const secondVote=await ctx.call("/api/sessions/"+created.session_id+"/votes","POST",{restaurant_id:ids[1]},member.token);
