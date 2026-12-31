@@ -46,7 +46,8 @@ async function loadSession(id) {
   const maxVotes = list.reduce((max,r)=>Math.max(max,Number(r.votes||0)),0);
   const leaders = list.filter(r=>maxVotes>0&&Number(r.votes||0)===maxVotes);
   const allVoted = totalVotes >= data.participants.length;
-  $("#plan-status").textContent = confirmed ? ("Dinner confirmed ✓" + (winner ? " · " + winner.name : "")) : (list.length !== 3 ? "Choose three verified restaurants to open voting" : totalVotes===0 ? "Voting is open · waiting for the first vote" : leaders.length>1 ? ("Voting tie · "+maxVotes+" votes each · more votes needed") : ("Voting is open · "+totalVotes+" vote"+(totalVotes===1?"":"s")+" cast"));
+  const remainingVotes = Math.max(0,data.participants.length-totalVotes);
+  $("#plan-status").textContent = confirmed ? ("Dinner confirmed ✓" + (winner ? " · " + winner.name : "")) : (list.length !== 3 ? "Choose three verified restaurants to open voting" : remainingVotes>0 ? ("Waiting for "+remainingVotes+" more vote"+(remainingVotes===1?"":"s")) : leaders.length>1 ? ("Voting tie · "+maxVotes+" votes each · change a vote to break the tie") : ("All votes are in · "+maxVotes+" vote"+(maxVotes===1?"":"s")+" for the current leader"));
   $("#plan-status").classList.toggle("confirmed", confirmed);
   $("#plan-status").classList.toggle("tied", !confirmed && leaders.length>1);
   $("#plan-status").classList.toggle("confirmed", confirmed);
@@ -60,9 +61,9 @@ async function loadSession(id) {
   ).join("") : '<p class="muted-copy">No shortlist has been set yet. The organiser can choose three verified venues below.</p>';
   const confirmButton=$("#confirm-highest-vote");
   if(confirmButton){
-    confirmButton.hidden=!(data.participant.role==="organiser"&&!confirmed&&maxVotes>0&&leaders.length===1);
-    confirmButton.disabled=!(maxVotes>0&&leaders.length===1);
-    confirmButton.textContent=leaders.length===1&&maxVotes>0?"Confirm highest-voted restaurant · "+leaders[0].name:"Waiting for a clear vote leader";
+    confirmButton.hidden=!(data.participant.role==="organiser"&&!confirmed&&allVoted&&maxVotes>0&&leaders.length===1);
+    confirmButton.disabled=!(allVoted&&maxVotes>0&&leaders.length===1);
+    confirmButton.textContent=allVoted&&leaders.length===1&&maxVotes>0?"Confirm highest-voted restaurant · "+leaders[0].name:"Waiting for all votes and a clear leader";
     confirmButton.onclick=async()=>{
       if(!confirm("Confirm the highest-voted restaurant ("+leaders[0].name+")? Voting will close for everyone."))return;
       confirmButton.disabled=true;confirmButton.textContent="Confirming…";
