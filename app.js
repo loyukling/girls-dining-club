@@ -52,6 +52,18 @@ async function loadSession(id) {
   $("#plan-status").classList.toggle("tied", !confirmed && leaders.length>1);
   $("#plan-status").classList.toggle("confirmed", confirmed);
   $("#session-vote-summary").textContent = list.length===3 ? (totalVotes+" of "+data.participants.length+" participant votes recorded") : "";
+  const reservationArea=$("#reservation-followup");
+  if(reservationArea){
+    if(confirmed&&winner){
+      const query=winner.name+" "+(winner.area||s.area||"Singapore")+" restaurant reservations book a table";
+      const searchUrl="https://www.google.com/search?q="+encodeURIComponent(query);
+      reservationArea.hidden=false;
+      reservationArea.innerHTML='<div class="reservation-followup-copy"><b>Ready to book your table?</b><p>Find the restaurant’s reservation page, then enter your dinner date, time and group size.</p></div><a class="reservation-link" href="'+searchUrl+'" target="_blank" rel="noopener noreferrer">Find reservation link ↗</a>'+(winner.website_url?'<a class="reservation-website" href="'+escapeHtml(winner.website_url)+'" target="_blank" rel="noopener noreferrer">Restaurant website ↗</a>':"");
+    }else{
+      reservationArea.hidden=true;
+      reservationArea.innerHTML="";
+    }
+  }
   $("#session-members").innerHTML = data.participants.map(p => '<span class="member-chip">'+escapeHtml(p.display_name)+(p.role==="organiser"?" · organiser":"")+'</span>').join("");
   $("#current-plan").hidden = false;
   $("#restaurant-list").innerHTML = list.length ? list.map(r =>
