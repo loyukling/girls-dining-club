@@ -82,6 +82,10 @@ class FakeStatement {
         return r&&(r.verification_status==="verified"||(r.verification_status==="needs_verification"&&r.source_url.startsWith("https://www.openstreetmap.org/")));
       }).map(id=>({id}))};
     }
+    if(s.startsWith("SELECT id,name,address,area,cuisine,price_band,website_url,source_url,verification_status FROM restaurants")) {
+      const station=p[0];
+      return {results:[...this.db.restaurants.values()].filter(x=>x.verification_status==="verified"&&x.area===station).map(x=>({...x}))};
+    }
     if(s.startsWith("SELECT sr.restaurant_id,COUNT(v.participant_id) AS votes")) {
       const sid=p[0];
       return {results:this.db.sessionRestaurants.filter(x=>x.session_id===sid).map(x=>({
@@ -97,7 +101,7 @@ class FakeDB {
   prepare(sql){return new FakeStatement(this,sql);}
   async batch(statements){const results=[];for(const statement of statements)results.push(await statement.run());return results;}
 }
-function setup(overpassStatus=200) {
+function setup(overpassStatus=200,elements=osmElements) {
   const db=new FakeDB(),cache=new Map();let upstreamCalls=0;
   globalThis.caches={default:{
     async match(request){const value=cache.get(request.url);return value?value.clone():undefined;},
@@ -107,7 +111,7 @@ function setup(overpassStatus=200) {
     if(String(url).includes("overpass.private.coffee")){
       upstreamCalls++;
       if(overpassStatus!==200)return new Response("busy",{status:overpassStatus});
-      return new Response(JSON.stringify({elements:osmElements}),{status:200,headers:{"Content-Type":"application/json"}});
+      return new Response(JSON.stringify({elements}),{status:200,headers:{"Content-Type":"application/json"}});
     }
     throw new Error("Unexpected network request: "+url);
   };
@@ -135,6 +139,17 @@ test("MRT discovery returns restaurant candidates for a three-option shortlist a
   assert.equal(second.status,200);
   assert.equal(second.headers.get("X-Discovery-Cache"),"HIT");
   assert.equal(ctx.getUpstreamCalls(),1);
+});
+
+test("three-option import supplements short OSM results with verified D1 entries",async()=>{
+  const ctx=setup(200,osmElements.slice(0,2));
+  ctx.db.restaurants.set("d1-bugis-1",{id:"d1-bugis-1",name:"Verified Bugis Restaurant",address:"Bugis",area:"Bugis",cuisine:"local",price_band:"S$25",website_url:"https://example.com/verified",source_url:"https://example.com/source",verification_status:"verified"});
+  const response=await ctx.call("/api/discovery/import","POST",{station:"Bugis",budget:"Under $30"});
+  assert.equal(response.status,201);
+  const data=await response.json();
+  assert.equal(data.restaurants.length,3);
+  assert.ok(data.restaurants.some(x=>x.id==="d1-bugis-1"));
+  assert.equal(ctx.db.restaurants.get("d1-bugis-1").verification_status,"verified");
 });
 
 test("discovery rejects unknown stations and handles Overpass rate limits",async()=>{
