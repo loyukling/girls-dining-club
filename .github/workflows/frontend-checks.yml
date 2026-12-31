@@ -41,6 +41,7 @@ jobs:
           assert.ok(js.includes('budget:String(d.get("budget")||"")'), 'Budget is not passed to OSM import');
           const worker = readFileSync('worker.js', 'utf8');
           assert.ok(worker.includes('const STATIONS=') && worker.includes('around:1500,'), 'Missing MRT coordinate catalogue or 1.5 km search radius');
+          assert.ok(worker.includes('/api/discovery/restaurants'), 'GET restaurant discovery endpoint missing');
           assert.ok(worker.includes('overpass.private.coffee/api/interpreter'), 'Missing configured Overpass endpoint');
           assert.ok(worker.includes('caches.default') && worker.includes('s-maxage=14400'), 'Missing edge cache');
           assert.ok(worker.includes('OpenStreetMap contributors') && worker.includes('ODbL'), 'Missing OSM attribution');
