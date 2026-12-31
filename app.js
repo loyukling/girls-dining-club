@@ -110,7 +110,7 @@ $("#session-form").addEventListener("submit", async event=>{
     try {
       const live=await api("/api/discovery/restaurants?"+new URLSearchParams({station,cuisine}).toString());
       if((live.restaurants||[]).length>=3){
-        const imported=await api("/api/discovery/import",{method:"POST",body:JSON.stringify({station,cuisine})});
+        const imported=await api("/api/discovery/import",{method:"POST",body:JSON.stringify({station,cuisine,budget:String(d.get("budget")||"")})});
         shortlist=(imported.restaurants||[]).slice(0,3);
       }
     } catch (discoveryError) {
