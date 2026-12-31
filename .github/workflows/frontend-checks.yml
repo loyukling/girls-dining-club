@@ -39,7 +39,7 @@ jobs:
           assert.ok(js.includes('discoveryParams') && js.includes('shortlist.map(r=>r.id)'), 'Missing automatic MRT-based shortlist generation');
           const worker = readFileSync('worker.js', 'utf8');
           assert.ok(worker.includes('const STATIONS=') && worker.includes('buildOverpassQuery') && worker.includes('normalizeOsm'), 'Missing MRT coordinate or OSM discovery logic');
-          assert.ok(worker.includes('overpass-api.de/api/interpreter') && worker.includes('caches.default'), 'Missing Overpass source or cache logic');
+          assert.ok(worker.includes('overpass.private.coffee/api/interpreter') && worker.includes('caches.default'), 'Missing Overpass source or cache logic');
           assert.ok(worker.includes('OpenStreetMap contributors') && worker.includes('ODbL'), 'Missing OSM attribution');
           assert.ok(!html.includes('THE RESTAURANT EDIT') && !html.includes('restaurant-form'), 'Public restaurant directory UI should stay hidden');
           console.log('Critical dinner planning, invite, shortlist, vote and confirmation hooks are present.');
