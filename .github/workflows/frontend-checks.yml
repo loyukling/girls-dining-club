@@ -21,6 +21,8 @@ jobs:
           node-version: 22
       - name: Check JavaScript syntax
         run: node --check app.js
+      - name: Check Worker syntax
+        run: node --check worker.js
       - name: Check critical user-flow hooks
         run: |
           node --input-type=module <<'NODE'
@@ -31,10 +33,14 @@ jobs:
           for (const id of ['session-form', 'create-session-button', 'create-feedback', 'current-plan', 'plan-status', 'restaurant-list', 'invite-links', 'reservation-followup']) {
             assert.ok(html.includes('id="' + id + '"'), 'Missing HTML hook: ' + id);
           }
-          for (const marker of ['/api/sessions', '/shortlist', '/votes', '/confirm', 'confirmed_restaurant_id', 'Copy private link', 'Confirm highest-voted restaurant', 'Voting tie', 'Waiting for all votes', 'reservation-followup', 'Find reservation link', 'google.com/search?q=']) {
+          for (const marker of ['/api/discovery/restaurants', '/api/discovery/import', '/api/sessions', '/shortlist', '/votes', '/confirm', 'confirmed_restaurant_id', 'Copy private link', 'Confirm highest-voted restaurant', 'Voting tie', 'Waiting for all votes', 'reservation-followup', 'Find reservation link', 'google.com/search?q=']) {
             assert.ok(js.includes(marker), 'Missing flow implementation: ' + marker);
           }
-          assert.ok(js.includes('directoryParams') && js.includes('shortlist.map(r=>r.id)'), 'Missing automatic MRT-based shortlist generation');
+          assert.ok(js.includes('discoveryParams') && js.includes('shortlist.map(r=>r.id)'), 'Missing automatic MRT-based shortlist generation');
+          const worker = readFileSync('worker.js', 'utf8');
+          assert.ok(worker.includes('const STATIONS=') && worker.includes('buildOverpassQuery') && worker.includes('normalizeOsm'), 'Missing MRT coordinate or OSM discovery logic');
+          assert.ok(worker.includes('overpass-api.de/api/interpreter') && worker.includes('caches.default'), 'Missing Overpass source or cache logic');
+          assert.ok(worker.includes('OpenStreetMap contributors') && worker.includes('ODbL'), 'Missing OSM attribution');
           assert.ok(!html.includes('THE RESTAURANT EDIT') && !html.includes('restaurant-form'), 'Public restaurant directory UI should stay hidden');
           console.log('Critical dinner planning, invite, shortlist, vote and confirmation hooks are present.');
           NODE
