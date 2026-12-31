@@ -4,7 +4,7 @@ A simple public group dining poll: choose an MRT station, automatically generate
 
 ## Scope
 - Anyone can create a dining session with date, time, preferred **Singapore MRT station**, budget, cuisine and attendees. No account or organiser key is required; the first participant invite is the organiser credential.
-- Automatically select three verified directory restaurants matching the selected MRT station and optional cuisine. If fewer than three match, session creation is stopped rather than inventing options.
+- Discover restaurants from OpenStreetMap around the selected MRT station (1 km radius), optionally filter by cuisine, and prepare three options for voting. Listings are community-maintained and opening status is not guaranteed.
 - Collect participant votes and let the organiser confirm the restaurant.
 - Export an `.ics` invitation compatible with Apple Calendar, Google Calendar and Outlook.
 - Track restaurant source links and last-verified dates. Mark uncertain closures as **Needs verification**, never as confirmed open.
@@ -62,8 +62,17 @@ The Worker stores only SHA-256 hashes of participant invite tokens. No organiser
 
 ### Restaurant verification
 
-The directory is an internal source for automatic shortlist generation, not a public website section. Only verified entries are eligible. The frontend filters by the selected MRT station and optional cuisine, then uses the first three matching verified entries. New entries default to `needs_verification` and are not eligible. A monthly Cloudflare Cron Trigger (09:00 Singapore time on the first day of each month) automatically moves entries whose last verification is older than 30 days back to `needs_verification`. This is a re-check reminder, not an external closure crawler; Google Places or another live discovery provider is not integrated yet, and uncertain venue status must remain unverified.
+Restaurant discovery is an internal workflow, not a public directory page. The Worker uses fixed Singapore MRT station coordinates and the public Overpass API to find `amenity=restaurant` records within 1 km. Results are sorted by distance and cached at the Worker edge where supported. Three candidates are imported into the existing D1 restaurant table for the voting shortlist, with OpenStreetMap object links retained as sources. OSM listings are community-maintained and do not guarantee current opening status or booking availability. The UI provides OpenStreetMap attribution under the ODbL. No Google Places API, Google Cloud billing, API key or paid restaurant-data API is used. The existing monthly Cloudflare Cron Trigger is unchanged.
 
 ### Security boundaries
 
 The browser stores a participant invite token in session storage for the current tab. Anyone possessing a participant link can act as that participant, so links must be shared privately. Anyone can create sessions and submit restaurant suggestions. Public restaurant submissions are always stored as `needs_verification`; only a trusted review process should mark them verified. Keep the experience low-friction; consider lightweight rate limiting and publish a clear privacy/retention notice before wider promotion. Do not require accounts or membership.
+
+
+### OpenStreetMap discovery API
+
+- `GET /api/discovery/restaurants?station=Bugis&cuisine=Japanese` discovers up to 40 nearby OSM restaurant candidates within 1 km.
+- `POST /api/discovery/import` imports exactly three selected candidates into the existing D1 restaurant table for session shortlisting.
+- Cache freshness: five minutes in browser/shared HTTP cache headers; Worker Cache API attempts a four-hour edge cache.
+- Attribution: Restaurant data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), licensed under the [ODbL](https://opendatacommons.org/licenses/odbl/).
+- Public Overpass services may throttle or become unavailable; discovery fails gracefully.
