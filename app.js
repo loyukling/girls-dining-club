@@ -98,11 +98,19 @@ $("#session-form").addEventListener("submit", async event=>{
   const form=event.currentTarget;
   const d=new FormData(form);
   const names=String(d.get("members")||"").split(",").map(x=>x.trim()).filter(Boolean);
+  const submitButton=$("#create-session-button");
   try {
     if(!names.length) throw new Error("Add at least one participant name.");
+    if(!String(d.get("area")||"").trim()) throw new Error("Choose an MRT station so we can find nearby restaurants.");
     if(String(d.get("date")||"") < localDateString()) throw new Error("Choose today or a future date.");
-    const submitButton=$("#create-session-button");submitButton.disabled=true;submitButton.textContent="Creating your dinner…";
-    const data=await api("/api/sessions",{method:"POST",headers:{},body:JSON.stringify({title:d.get("title"),date:d.get("date"),time:d.get("time"),area:d.get("area"),budget:d.get("budget"),cuisine:d.get("cuisine"),members:names})});
+    submitButton.disabled=true;submitButton.textContent="Finding nearby restaurants…";
+    const directoryParams=new URLSearchParams({area:String(d.get("area")).trim()});
+    if(String(d.get("cuisine")||"").trim()) directoryParams.set("cuisine",String(d.get("cuisine")).trim());
+    const directory=await api("/api/restaurants?"+directoryParams.toString());
+    const shortlist=(directory.restaurants||[]).slice(0,3);
+    if(shortlist.length<3) throw new Error("We found only "+shortlist.length+" verified restaurant(s) near "+d.get("area")+". Try another MRT station or cuisine. We need three verified options before creating the poll.");
+    submitButton.textContent="Creating your dinner…";
+    const data=await api("/api/sessions",{method:"POST",body:JSON.stringify({title:d.get("title"),date:d.get("date"),time:d.get("time"),area:d.get("area"),budget:d.get("budget"),cuisine:d.get("cuisine"),members:names})});
     activeSessionId=data.session_id;
     sessionStorage.setItem(tokenKey(activeSessionId),data.invites[0].token);
     currentInviteLinks=data.invites.map(x=>({name:x.name,role:x.role,url:inviteUrl(activeSessionId,x.token)}));
@@ -111,11 +119,11 @@ $("#session-form").addEventListener("submit", async event=>{
     $("#invite-links").querySelectorAll(".copy-invite").forEach(b=>b.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(currentInviteLinks[Number(b.dataset.index)].url);b.textContent="Copied ✓";}catch{b.textContent="Copy blocked";}}));
     await api("/api/sessions/"+encodeURIComponent(activeSessionId)+"/shortlist",{method:"POST",headers:{Authorization:"Bearer "+data.invites[0].token},body:JSON.stringify({restaurant_ids:shortlist.map(r=>r.id)})});
     await loadSession(activeSessionId);
-    setFeedback("Dinner plan created with three nearby verified restaurants. ");
- Copy each private invite link and send it only to that person."); $("#create-feedback").textContent="Your dinner plan is ready. Share each private invite link with the matching person.";
+    $("#create-feedback").textContent="Your dinner poll is ready. Share the private voting links with the group.";
     $("#current-plan").scrollIntoView({behavior:"smooth",block:"start"});
     form.reset();
-  } catch(e) { $("#create-feedback").textContent=e.message; } finally { const b=$("#create-session-button");b.disabled=false;b.textContent="Create dinner plan →"; }
+  } catch(e) { $("#create-feedback").textContent=e.message; }
+  finally { submitButton.disabled=false;submitButton.textContent="Create dinner plan →"; }
 });
 
 $("#refresh-plan").addEventListener("click",async()=>{try{await loadSession(activeSessionId);setFeedback("Votes refreshed.");}catch(e){setFeedback(e.message);}});
