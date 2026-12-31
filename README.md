@@ -1,10 +1,10 @@
 # Girls' Dining Club 🍽️
 
-A group dining planner for discovering Singapore restaurants, voting together and coordinating dinner dates.
+A simple public group dining poll: choose an MRT station, automatically generate three verified nearby restaurant options, share one dinner poll and vote together.
 
 ## Scope
 - Anyone can create a dining session with date, time, preferred **Singapore MRT station**, budget, cuisine and attendees. No account or organiser key is required; the first participant invite is the organiser credential.
-- Shortlist exactly three restaurant candidates for each planning round.
+- Automatically select three verified directory restaurants matching the selected MRT station and optional cuisine. If fewer than three match, session creation is stopped rather than inventing options.
 - Collect participant votes and let the organiser confirm the restaurant.
 - Export an `.ics` invitation compatible with Apple Calendar, Google Calendar and Outlook.
 - Track restaurant source links and last-verified dates. Mark uncertain closures as **Needs verification**, never as confirmed open.
@@ -55,14 +55,14 @@ The dedicated backend is deployed as `girls-dining-club-api` and uses the dedica
 - Create session: `POST /api/sessions` (public; first participant receives the organiser invite)
 - Read session: `GET /api/sessions/:id` with `Authorization: Bearer <member-invite-token>`
 - Cast/update vote: `POST /api/sessions/:id/votes` with a member bearer token
-- Set exactly three verified venues: `POST /api/sessions/:id/shortlist` with the organiser bearer token
+- The frontend automatically sets exactly three verified venues from the directory after session creation: `POST /api/sessions/:id/shortlist` with the organiser bearer token
 - Confirm the unique highest-voted restaurant and close voting: `POST /api/sessions/:id/confirm` with the organiser bearer token and an empty JSON body. The Worker calculates the vote totals and requires every participant to vote first; it rejects incomplete, zero-vote and tied results.
 
 The Worker stores only SHA-256 hashes of participant invite tokens. No organiser key is required. Session creation is public. The first participant supplied when creating a session is assigned the organiser role; their private invite token authorises shortlist management and dinner confirmation. Invite links are shown once at session creation; distribute them privately.
 
 ### Restaurant verification
 
-The directory supports a shared, source-linked catalogue. New entries default to `needs_verification`; only verified entries appear in member discovery and can be added to a voting shortlist. The person adding a venue is responsible for checking the source link and marking it verified. A monthly Cloudflare Cron Trigger (09:00 Singapore time on the first day of each month) automatically moves entries whose last verification is older than 30 days back to `needs_verification`. This is a re-check reminder, not an external closure crawler; Google Places or another live discovery provider is not integrated yet, and uncertain venue status must remain unverified.
+The directory is an internal source for automatic shortlist generation, not a public website section. Only verified entries are eligible. The frontend filters by the selected MRT station and optional cuisine, then uses the first three matching verified entries. New entries default to `needs_verification` and are not eligible. A monthly Cloudflare Cron Trigger (09:00 Singapore time on the first day of each month) automatically moves entries whose last verification is older than 30 days back to `needs_verification`. This is a re-check reminder, not an external closure crawler; Google Places or another live discovery provider is not integrated yet, and uncertain venue status must remain unverified.
 
 ### Security boundaries
 
