@@ -71,3 +71,6 @@ The directory is an internal source for automatic shortlist generation, not a pu
 ### Security boundaries
 
 The browser stores a participant invite token in session storage for the current tab. OpenStreetMap data is community-maintained and may be incomplete or out of date; check the linked source and current opening status before visiting. Anyone possessing a participant link can act as that participant, so links must be shared privately. Anyone can create sessions and submit restaurant suggestions. Public restaurant submissions are always stored as `needs_verification`; only a trusted review process should mark them verified. Keep the experience low-friction; consider lightweight rate limiting and publish a clear privacy/retention notice before wider promotion. Do not require accounts or membership.
+
+
+The discovery endpoint uses a single bounded query per station/cuisine cache key and does not retry a rate-limited Overpass request.
