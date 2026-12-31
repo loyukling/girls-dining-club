@@ -80,15 +80,15 @@ async function member(r,e,s){const t=bearer(r);if(!t)return null;return await e.
 export default {async scheduled(controller,env){await env.DB.prepare("UPDATE restaurants SET verification_status='needs_verification' WHERE verification_status='verified' AND last_verified_at IS NOT NULL AND date(last_verified_at)<=date('now','-30 day')").run();},async fetch(req,env){const u=new URL(req.url),o=req.headers.get("Origin")||"",h=cors(o,env.ALLOWED_ORIGIN);if(req.method==="OPTIONS")return new Response(null,{status:204,headers:h});if(o&&o!==env.ALLOWED_ORIGIN)return out({error:"Origin not allowed"},403,h);if(u.pathname==="/health"&&req.method==="GET")return out({ok:true,service:"girls-dining-club-api"},200,h);
 
 if(u.pathname==="/api/discovery/restaurants"&&req.method==="GET"){
- const station=clean(u.searchParams.get("station"),80),cuisine=clean(u.searchParams.get("cuisine"),80);
- const found=await discoverOsm(station,cuisine,u.origin);if(found.error)return out({error:found.error},found.status,h);
+ const station=clean(u.searchParams.get("station"),80);
+ const found=await discoverOsm(station,u.origin);if(found.error)return out({error:found.error},found.status,h);
  const headers=new Headers(found.response.headers);for(const [k,v] of Object.entries(h))headers.set(k,v);headers.set("X-Discovery-Cache",found.hit?"HIT":"MISS");
  return new Response(found.response.body,{status:200,headers});
 }
 if(u.pathname==="/api/discovery/import"&&req.method==="POST"){
- const b=await body(req),station=clean(b&&b.station,80),cuisine=clean(b&&b.cuisine,80),budget=clean(b&&b.budget,30);
+ const b=await body(req),station=clean(b&&b.station,80),budget=clean(b&&b.budget,30);
  if(!STATIONS[station])return out({error:"Choose a supported Singapore MRT station."},400,h);
- const found=await discoverOsm(station,cuisine,u.origin);if(found.error)return out({error:found.error},found.status||503,h);
+ const found=await discoverOsm(station,u.origin);if(found.error)return out({error:found.error},found.status||503,h);
  const items=selectOsmShortlist(found.items||[],budget);if(items.length!==5)return out({error:"Fewer than five restaurant listings were found near "+station+". Try again later or choose another MRT station."},422,h);
  const stmts=[];
  for(const item of items){
