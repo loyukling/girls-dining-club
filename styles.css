@@ -19,3 +19,5 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .reservation-followup-copy p{margin:5px 0 0;color:var(--muted);font-size:12px;line-height:1.5}
 .reservation-link{display:inline-flex;align-items:center;justify-content:center;padding:11px 15px;border-radius:999px;background:var(--ink);color:white;text-decoration:none;font-size:12px;font-weight:700}
 .reservation-website{color:var(--ink);font-size:12px;font-weight:600}
+
+.mrt-directory-links{display:flex;flex-direction:column;align-items:flex-start;gap:7px;padding:12px 13px;border:1px solid var(--line);border-radius:4px;background:#fffaf6}.mrt-directory-links a{color:var(--rose-dark);font-size:11px;font-weight:600}.directory-links-heading{font-size:10px;letter-spacing:.5px;color:var(--muted);text-transform:uppercase}.mrt-directory-links small{font-size:10px;color:var(--muted);font-weight:400;line-height:1.5}
