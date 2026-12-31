@@ -87,9 +87,8 @@ $("#session-form").addEventListener("submit", async event=>{
   const form=event.currentTarget;
   const d=new FormData(form);
   const names=String(d.get("members")||"").split(",").map(x=>x.trim()).filter(Boolean);
-  const adminKey=String(d.get("organizer_key")||"");
   try {
-    const data=await api("/api/sessions",{method:"POST",headers:{"X-Organizer-Key":adminKey},body:JSON.stringify({title:d.get("title"),date:d.get("date"),time:d.get("time"),area:d.get("area"),budget:d.get("budget"),cuisine:d.get("cuisine"),members:names})});
+    const data=await api("/api/sessions",{method:"POST",headers:{},body:JSON.stringify({title:d.get("title"),date:d.get("date"),time:d.get("time"),area:d.get("area"),budget:d.get("budget"),cuisine:d.get("cuisine"),members:names})});
     activeSessionId=data.session_id;
     sessionStorage.setItem(tokenKey(activeSessionId),data.invites[0].token);
     currentInviteLinks=data.invites.map(x=>({name:x.name,role:x.role,url:inviteUrl(activeSessionId,x.token)}));
@@ -107,7 +106,7 @@ $("#search-form").addEventListener("submit",searchRestaurants);
 $("#restaurant-form").addEventListener("submit",async event=>{
   event.preventDefault();const form=event.currentTarget;const d=new FormData(form);
   try {
-    const result=await api("/api/restaurants",{method:"POST",headers:{"X-Organizer-Key":String(d.get("organizer_key")||"")},body:JSON.stringify({name:d.get("name"),address:d.get("address"),area:d.get("area"),cuisine:d.get("cuisine"),price_band:d.get("price_band"),website_url:d.get("website_url"),source_url:d.get("source_url"),verification_status:d.get("verification_status")})});
+    const result=await api("/api/restaurants",{method:"POST",headers:{},body:JSON.stringify({name:d.get("name"),address:d.get("address"),area:d.get("area"),cuisine:d.get("cuisine"),price_band:d.get("price_band"),website_url:d.get("website_url"),source_url:d.get("source_url"),verification_status:d.get("verification_status")})});
     form.reset();alert("Restaurant added: "+result.verification_status);await searchRestaurants();
   } catch(e) { alert(e.message); }
 });
