@@ -42,3 +42,27 @@ The initial calendar flow downloads an `.ics` file. Each member adds it to their
 
 ## Licence
 MIT. See [LICENSE](LICENSE).
+
+## Cloudflare deployment
+
+The dedicated backend is deployed as `girls-dining-club-api` and uses the dedicated D1 database `girls-dining-club-db` in APAC.
+
+- API base: `https://girls-dining-club-api.krystaloyukling.workers.dev`
+- Health check: `GET /health`
+- Restaurant directory: `GET /api/restaurants?q=&area=&cuisine=`
+- Add restaurant: `POST /api/restaurants` with `X-Organizer-Key`
+- Create session: `POST /api/sessions` with `X-Organizer-Key`
+- Read session: `GET /api/sessions/:id` with `Authorization: Bearer <member-invite-token>`
+- Cast/update vote: `POST /api/sessions/:id/votes` with a member bearer token
+- Set exactly three verified venues: `POST /api/sessions/:id/shortlist` with the organiser bearer token
+- Confirm dinner: `POST /api/sessions/:id/confirm` with the organiser bearer token
+
+The Worker stores only SHA-256 hashes of participant invite tokens. The organiser key is a Cloudflare Worker secret and must never be committed to the repository. The first participant supplied when creating a session is assigned the organiser role. Invite links are shown once at session creation; distribute them privately.
+
+### Restaurant verification
+
+The directory currently supports a shared, source-linked catalogue. New entries default to `needs_verification`; only verified entries appear in member discovery and can be added to a voting shortlist. The person adding a venue is responsible for checking the source link and marking it verified. This initial version does not yet run an automated monthly closure crawler or integrate Google Places; uncertain venue status must remain unverified.
+
+### Security boundaries
+
+The browser stores a participant invite token in session storage for the current tab. Anyone possessing a participant link can act as that participant, so links must be shared privately. The organiser key authorizes creating sessions and managing the directory. For broader public use, add Turnstile or equivalent bot protection, durable rate limiting, invite revocation, an organiser key rotation workflow, and an explicit privacy/retention notice.
