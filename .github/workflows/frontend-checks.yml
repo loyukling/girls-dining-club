@@ -41,7 +41,7 @@ jobs:
           assert.ok(js.includes('budget:String(d.get("budget")||"")'), 'Budget is not passed to OSM import');
           const worker = readFileSync('worker.js', 'utf8');
           assert.ok(worker.includes('const STATIONS=') && worker.includes("around:'+radius") && worker.includes('[1500,3000,5000]'), 'Missing MRT coordinate catalogue or expanding 1.5/3/5 km search radius');
-          assert.ok(js.includes('shortlist.length!==5') && js.includes('list.length===5'), 'Five-restaurant shortlist flow missing');
+          assert.ok(js.includes('shortlist.length!==3') && js.includes('list.length===3'), 'Three-restaurant shortlist flow missing');
           assert.ok(!html.includes('name="cuisine"'), 'Cuisine input should be removed from the organiser form');
           assert.ok(worker.includes('/api/discovery/restaurants'), 'GET restaurant discovery endpoint missing');
           assert.ok(worker.includes('overpass.private.coffee/api/interpreter'), 'Missing configured Overpass endpoint');
