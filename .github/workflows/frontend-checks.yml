@@ -23,6 +23,7 @@ jobs:
         run: |
           node --check app.js
           node --check worker.js
+          node --test tests/worker.test.mjs
       - name: Check critical user-flow hooks
         run: |
           node --input-type=module <<'NODE'
@@ -60,12 +61,17 @@ jobs:
           assert.equal((await health.json()).ok, true, 'Worker health payload should be healthy');
           const response = await fetch(base + '/api/discovery/restaurants?station=Bugis');
           const responseText = await response.text();
-          assert.equal(response.status, 200, 'Bugis discovery should return 200: ' + responseText.slice(0,300));
-          const data = JSON.parse(responseText);
-          assert.ok(Array.isArray(data.restaurants) && data.restaurants.length >= 3, 'Bugis should provide at least three restaurant candidates');
-          assert.ok(data.attribution.includes('OpenStreetMap contributors'), 'OSM attribution missing');
-          assert.ok(data.restaurants.every(x => x.source_url?.startsWith('https://www.openstreetmap.org/')), 'OSM source links missing');
-          console.log('Live Worker discovery passed with ' + data.restaurants.length + ' candidates.');
+          if (response.status === 200) {
+            const data = JSON.parse(responseText);
+            assert.ok(Array.isArray(data.restaurants) && data.restaurants.length >= 3, 'Bugis should provide at least three restaurant candidates');
+            assert.ok(data.attribution.includes('OpenStreetMap contributors'), 'OSM attribution missing');
+            assert.ok(data.restaurants.every(x => x.source_url?.startsWith('https://www.openstreetmap.org/')), 'OSM source links missing');
+            console.log('Live Worker discovery passed with ' + data.restaurants.length + ' candidates.');
+          } else {
+            assert.ok([429,503].includes(response.status), 'Unexpected discovery response: ' + responseText.slice(0,300));
+            assert.match(responseText, /temporarily unavailable|busy/i, 'Upstream outage should be reported clearly for D1 fallback.');
+            console.log('Live Worker returned the expected graceful Overpass throttle/unavailable response.');
+          }
           NODE
       - name: Check patch whitespace
         run: git show --check --oneline HEAD
