@@ -10,6 +10,8 @@ A simple public group dining poll: choose an MRT station, automatically discover
 - Track restaurant source links and last-verified dates. Mark uncertain closures as **Needs verification**, never as confirmed open.
 
 ## MRT-based location convention
+
+The station coordinate catalogue is based on [Singapore train station coordinates](https://github.com/elliotwutingfeng/singapore_train_station_coordinates). The dataset states that its LTA and URA source data is provided under the [Singapore Open Data Licence](https://data.gov.sg/open-data-licence).
 The preferred area field uses Singapore MRT station names (for example, Bugis, Orchard, City Hall, Tanjong Pagar and Paya Lebar) rather than broad neighbourhood labels. Restaurant directory entries should store the nearest MRT station in the existing `area` field. This keeps the existing API and D1 schema compatible; it does not yet calculate walking distance or station exits.
 
 ## Architecture
@@ -50,7 +52,8 @@ The dedicated backend is deployed as `girls-dining-club-api` and uses the dedica
 
 - API base: `https://girls-dining-club-api.krystaloyukling.workers.dev`
 - Health check: `GET /health`
-- Live restaurant discovery and D1 fallback: `POST /api/discovery/import` with `{station, cuisine, budget}`; OpenStreetMap search radius is 1.5 km.
+- Live restaurant discovery: `GET /api/discovery/restaurants?station=Bugis&cuisine=` returns nearby OSM candidates; `POST /api/discovery/import` with `{station, cuisine, budget}` selects and imports three suitable options. OpenStreetMap search radius is 1.5 km.
+- OSM data is cached at the Worker edge where supported and includes visible attribution in the website footer. No Google Places API or paid restaurant-data API is used.
 - Restaurant directory fallback: `GET /api/restaurants?q=&area=&cuisine=`
 - Add restaurant suggestion: `POST /api/restaurants` (public; saved as `needs_verification`)
 - Create session: `POST /api/sessions` (public; first participant receives the organiser invite)
@@ -63,7 +66,7 @@ The Worker stores only SHA-256 hashes of participant invite tokens. No organiser
 
 ### Restaurant verification
 
-The directory is an internal source for automatic shortlist generation, not a public website section. OpenStreetMap is the primary live discovery source. The Worker searches a 1.5 km radius around the selected MRT station, applies available cuisine and explicit Singapore-dollar price tags, then ranks by price fit and proximity. OSM does not provide reliable standardised prices or live opening-status verification; unknown prices are retained but not treated as confirmed budget matches. The frontend requests the live OSM discovery endpoint first and falls back to the verified D1 directory if fewer than three suitable OSM venues are returned or the live source is unavailable. OSM-derived rows are stored in D1 with `needs_verification` status and a source link; this status is not changed to verified. OpenStreetMap attribution is required: Restaurant data © OpenStreetMap contributors, available under the Open Database License (ODbL). A monthly Cloudflare Cron Trigger (09:00 Singapore time on the first day of each month) continues to demote stale independently verified entries.
+The directory is an internal source for automatic shortlist generation, not a public website section. OpenStreetMap is the primary live discovery source. The Worker searches a 1.5 km radius around the selected MRT station, applies available cuisine and explicit Singapore-dollar price tags, then ranks by price fit and proximity. OSM does not provide reliable standardised prices or live opening-status verification; unknown prices are retained but not treated as confirmed budget matches. The frontend requests the live OSM discovery endpoint first and falls back to the verified D1 directory if fewer than three suitable OSM venues are returned or the live source is unavailable. OSM-derived rows are stored in D1 with `needs_verification` status and a source link; this status is not changed to verified. OpenStreetMap attribution is shown in the website footer: Restaurant data © OpenStreetMap contributors, available under the Open Database License (ODbL). The Worker uses the public `https://overpass.private.coffee/api/interpreter` instance. Public Overpass infrastructure may throttle or become unavailable; the Worker does not retry HTTP 429 responses. A monthly Cloudflare Cron Trigger (09:00 Singapore time on the first day of each month) continues to demote stale independently verified entries.
 
 ### Security boundaries
 
