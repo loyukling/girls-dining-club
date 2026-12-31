@@ -46,7 +46,7 @@ async function loadSession(id) {
   const leaders = list.filter(r=>maxVotes>0&&Number(r.votes||0)===maxVotes);
   const allVoted = totalVotes >= data.participants.length;
   const remainingVotes = Math.max(0,data.participants.length-totalVotes);
-  $("#plan-status").textContent = confirmed ? ("Dinner confirmed ✓" + (winner ? " · " + winner.name : "")) : (list.length !== 3 ? "Choose three verified restaurants to open voting" : remainingVotes>0 ? ("Waiting for "+remainingVotes+" more vote"+(remainingVotes===1?"":"s")) : leaders.length>1 ? ("Voting tie · "+maxVotes+" votes each · change a vote to break the tie") : ("All votes are in · "+maxVotes+" vote"+(maxVotes===1?"":"s")+" for the current leader"));
+  $("#plan-status").textContent = confirmed ? ("Dinner confirmed ✓" + (winner ? " · " + winner.name : "")) : (list.length !== 3 ? "Choose three nearby restaurants to open voting" : remainingVotes>0 ? ("Waiting for "+remainingVotes+" more vote"+(remainingVotes===1?"":"s")) : leaders.length>1 ? ("Voting tie · "+maxVotes+" votes each · change a vote to break the tie") : ("All votes are in · "+maxVotes+" vote"+(maxVotes===1?"":"s")+" for the current leader"));
   $("#plan-status").classList.toggle("confirmed", confirmed);
   $("#plan-status").classList.toggle("tied", !confirmed && leaders.length>1);
   $("#plan-status").classList.toggle("confirmed", confirmed);
@@ -67,7 +67,7 @@ async function loadSession(id) {
   $("#current-plan").hidden = false;
   $("#restaurant-list").innerHTML = list.length ? list.map(r =>
     '<article class="restaurant-card"><div><h3>'+escapeHtml(r.name)+'</h3><p>'+escapeHtml([r.area,r.cuisine,r.price_band].filter(Boolean).join(" · "))+'</p>' +
-    (r.source_url?'<a class="source-link" href="'+escapeHtml(r.source_url)+'" target="_blank" rel="noopener">Verification source ↗</a>':"") +
+    (r.source_url?'<a class="source-link" href="'+escapeHtml(r.source_url)+'" target="_blank" rel="noopener">Restaurant source ↗</a>':"") +
     '</div><div class="vote-side"><span class="vote-count">'+Number(r.votes||0)+' votes</span><label><input type="radio" name="restaurant-choice" value="'+escapeHtml(r.id)+'" '+(r.my_vote===r.id?"checked":"")+(confirmed?" disabled":"")+'> '+(confirmed?"Voting closed":"Vote")+'</label>'+(data.participant.role==="organiser"&&!confirmed&&Number(r.votes||0)===maxVotes&&maxVotes>0&&leaders.length===1?'<span class="winner-label">Current leader</span>':(s.confirmed_restaurant_id===r.id?'<b class="winner-label">Chosen restaurant ✓</b>':""))+'</div></article>'
   ).join("") : '<p class="muted-copy">No restaurant shortlist is available for this dinner yet.</p>';
   const confirmButton=$("#confirm-highest-vote");
@@ -104,11 +104,9 @@ $("#session-form").addEventListener("submit", async event=>{
     if(!String(d.get("area")||"").trim()) throw new Error("Choose an MRT station so we can find nearby restaurants.");
     if(String(d.get("date")||"") < localDateString()) throw new Error("Choose today or a future date.");
     submitButton.disabled=true;submitButton.textContent="Finding nearby restaurants…";
-    const directoryParams=new URLSearchParams({area:String(d.get("area")).trim()});
-    if(String(d.get("cuisine")||"").trim()) directoryParams.set("cuisine",String(d.get("cuisine")).trim());
-    const directory=await api("/api/restaurants?"+directoryParams.toString());
+    const directory=await api("/api/discovery/import",{method:"POST",body:JSON.stringify({station:String(d.get("area")).trim(),cuisine:String(d.get("cuisine")||"").trim(),budget:String(d.get("budget")||"")})});
     const shortlist=(directory.restaurants||[]).slice(0,3);
-    if(shortlist.length<3) throw new Error("We found only "+shortlist.length+" verified restaurant(s) near "+d.get("area")+". Try another MRT station or cuisine. We need three verified options before creating the poll.");
+    if(shortlist.length!==3) throw new Error("We could not find three suitable restaurants near "+d.get("area")+". Try another MRT station or cuisine.");
     submitButton.textContent="Creating your dinner…";
     const data=await api("/api/sessions",{method:"POST",body:JSON.stringify({title:d.get("title"),date:d.get("date"),time:d.get("time"),area:d.get("area"),budget:d.get("budget"),cuisine:d.get("cuisine"),members:names})});
     activeSessionId=data.session_id;
