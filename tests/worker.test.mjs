@@ -8,7 +8,7 @@ const osmElements = [
   {type:"node",id:810001,lat:1.3001,lon:103.8562,tags:{amenity:"restaurant",name:"Test Bistro A",cuisine:"italian","price_range":"S$18-25",website:"https://example.com/a"}},
   {type:"node",id:810002,lat:1.3002,lon:103.8564,tags:{amenity:"restaurant",name:"Test Bistro B",cuisine:"italian","price_range":"S$20-30"}},
   {type:"node",id:810003,lat:1.3003,lon:103.8565,tags:{amenity:"restaurant",name:"Test Bistro C",cuisine:"italian"}},
-  {type:"node",id:810004,lat:1.3004,lon:103.8566,tags:{amenity:"restaurant",name:"Over Budget", "price_range":"S$80-90"}},
+  {type:"node",id:810004,lat:1.3004,lon:103.8566,tags:{amenity:"restaurant",name:"Over Budget","price_range":"S$80-90"}},
   {type:"node",id:810005,lat:1.3005,lon:103.8567,tags:{amenity:"restaurant",name:"Test Bistro D"}},
   {type:"node",id:810006,lat:1.3006,lon:103.8568,tags:{amenity:"restaurant",name:"Test Bistro E"}}
 ];
@@ -150,7 +150,7 @@ test("discovery rejects unknown stations and handles Overpass rate limits",async
 
 test("OSM import stays needs_verification and the existing shortlist-vote-confirm flow still works",async()=>{
   const ctx=setup();
-  const importedResponse=await ctx.call("/api/discovery/import","POST",{station:"Bugis",budget:"Under $30"});
+  const importedResponse=await ctx.call("/api/discovery/import","POST",{station:"Bugis",cuisine:"",budget:"Under $30"});
   assert.equal(importedResponse.status,201);
   const imported=await importedResponse.json();
   assert.equal(imported.restaurants.length,5);
