@@ -3,11 +3,14 @@
 A group dining planner for discovering Singapore restaurants, voting together and coordinating dinner dates.
 
 ## Scope
-- Create a dining session with date, time, preferred area, budget, cuisine and attendees.
+- Create a dining session with date, time, preferred **Singapore MRT station**, budget, cuisine and attendees.
 - Shortlist exactly three restaurant candidates for each planning round.
 - Collect participant votes and let the organiser confirm the restaurant.
 - Export an `.ics` invitation compatible with Apple Calendar, Google Calendar and Outlook.
 - Track restaurant source links and last-verified dates. Mark uncertain closures as **Needs verification**, never as confirmed open.
+
+## MRT-based location convention
+The preferred area field uses Singapore MRT station names (for example, Bugis, Orchard, City Hall, Tanjong Pagar and Paya Lebar) rather than broad neighbourhood labels. Restaurant directory entries should store the nearest MRT station in the existing `area` field. This keeps the existing API and D1 schema compatible; it does not yet calculate walking distance or station exits.
 
 ## Architecture
 | Layer | Responsibility |
@@ -27,14 +30,12 @@ Open `index.html` directly, or run `python -m http.server 8000` and visit http:/
 Go to **Settings → Pages**, select **Deploy from a branch**, choose `main` and `/ (root)`, then save.
 
 ## Backend safety
-The frontend is a demo until connected to an API. Use a dedicated Cloudflare Worker and D1 database; do not reuse or mutate unrelated production Workers. Keep Notion tokens, signing keys and all other credentials in Cloudflare Worker secrets/bindings. Never commit secrets to this repository.
-
-Before enabling group use, implement server-side session authorization, opaque invite tokens, one active vote per participant/session, transactional writes, input validation, rate limiting, restrictive CORS, minimal personal-data collection and a retention policy.
+Use the dedicated Cloudflare Worker and D1 database. Keep Notion tokens, signing keys and all other credentials in Cloudflare Worker secrets/bindings. Never commit secrets to this repository.
 
 ## Initial data model
-- **Dining session:** title, date/time, area, budget, cuisine, organiser and status.
+- **Dining session:** title, date/time, area (nearest MRT station), budget, cuisine, organiser and status.
 - **Participant:** session membership, display name and invite-token hash.
-- **Restaurant:** name, address, cuisine, price band, source URLs, status and last-verified date.
+- **Restaurant:** name, address, nearest MRT station, cuisine, price band, source URLs, status and last-verified date.
 - **Vote:** session, restaurant, participant and updated timestamp.
 
 ## Calendar
