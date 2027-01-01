@@ -82,7 +82,7 @@ async function discoverOsm(station,origin,cuisine=""){
   if(!payload)continue;
   const seen=new Set(),items=[];
   for(const el of payload.elements||[]){
-   const item=normalizeOsm(el,point,station);if(!item)continue;
+   const item=normalizeOsm(el,point,station);if(!item)continue;if(cuisineKey&&!item.cuisine.toLowerCase().split(/[;,]/).some(value=>value.trim()===cuisineKey))continue;
    const id=item.osm_type+":"+item.osm_id;if(seen.has(id))continue;seen.add(id);items.push(item);
   }
   items.sort((a,b)=>a.distance_m-b.distance_m||a.name.localeCompare(b.name));
