@@ -12,13 +12,13 @@ A simple public group dining poll: choose an MRT station, automatically discover
 
 ## MRT-based location convention
 
-The station coordinate catalogue is based on [Singapore train station coordinates](https://github.com/elliotwutingfeng/singapore_train_station_coordinates). The dataset states that its LTA and URA source data is provided under the [Singapore Open Data Licence](https://data.gov.sg/open-data-licence).
+The station catalogue covers all **149 unique operational heavy-rail MRT stations** across Singapore's six MRT lines; LRT stations are intentionally excluded. Station names and operational status are checked against the [LTA MRT station lists](https://www.lta.gov.sg/content/ltagov/en/map/train.html), the [LTA rail network](https://www.lta.gov.sg/content/ltagov/en/getting_around/public_transport/rail_network.html), and current line station lists. The six stations added for the 2026 network extensions are **Bedok South, Sungei Bedok, Xilin, Keppel, Cantonment and Prince Edward Road**. Coordinates are station-centre approximations for proximity searches, not station-exit or walking-route coordinates. The catalogue should be refreshed when LTA announces further station openings.
 The preferred area field uses Singapore MRT station names (for example, Bugis, Orchard, City Hall, Tanjong Pagar and Paya Lebar) rather than broad neighbourhood labels. Restaurant directory entries should store the nearest MRT station in the existing `area` field. This keeps the existing API and D1 schema compatible; it does not yet calculate walking distance or station exits.
 
 
 ## Automated discovery validation
 
-- `node --test tests/worker.test.mjs` validates all **143 operational Singapore MRT stations** in the selector against the Worker coordinate catalogue and checks that each generates an Overpass query using its own coordinates.
+- `node --test tests/worker.test.mjs` validates all **149 operational Singapore MRT stations** in the selector against the Worker coordinate catalogue and checks that each generates an Overpass query using its own coordinates.
 - Unit tests also cover the 1.5 km → 3 km → 5 km radius expansion, optional cuisine filtering, budget ranking, D1 fallback, the three-option response contract, and preservation of each fallback restaurant's actual MRT area.
 - GitHub Actions runs syntax checks, the full mocked test suite and one live Bugis discovery smoke test on pushes and pull requests.
 - A weekly live smoke test checks Bugis, Boon Keng, Jurong East and Tuas Link. It accepts either valid live results or a clear graceful Overpass-unavailable response; it does not require every station to have three restaurants at all times.
