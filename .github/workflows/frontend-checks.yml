@@ -40,7 +40,7 @@ jobs:
           assert.ok(js.includes('/api/discovery/import') && js.includes('shortlist.map(r=>r.id)'), 'Missing OpenStreetMap discovery and automatic MRT-based shortlist generation');
           assert.ok(js.includes('budget:String(d.get("budget")||"")'), 'Budget is not passed to OSM import');
           const worker = readFileSync('worker.js', 'utf8');
-          assert.ok(worker.includes('const STATIONS=') && worker.includes("around:'+radius") && worker.includes('[1500,3000,5000]'), 'Missing MRT coordinate catalogue or expanding 1.5/3/5 km search radius');
+          assert.ok(worker.includes('const STATIONS=') && worker.includes("around:'+radius") && worker.includes('[1500,3000,5000]'), 'Missing MRT coordinate catalogue or expanding 1.5/3/5 km search radius');\n          assert.ok(worker.includes('cuisineKey') && worker.includes('distance_m<=5000'), 'Cuisine filtering or nearby D1 fallback is missing');\n          const tests = readFileSync('tests/worker.test.mjs', 'utf8');\n          for (const marker of ['all website MRT stations', 'search radius expands', 'cuisine filters', 'actual mapped MRT area', 'budget ranking']) assert.ok(tests.includes(marker), 'Missing automated discovery test: ' + marker);
           assert.ok(js.includes('shortlist.length!==3') && js.includes('list.length===3'), 'Three-restaurant shortlist flow missing');
           assert.ok(!html.includes('name="cuisine"'), 'Cuisine input should be removed from the organiser form');
           assert.ok(worker.includes('/api/discovery/restaurants'), 'GET restaurant discovery endpoint missing');
@@ -62,18 +62,21 @@ jobs:
           const health = await fetch(base + '/health');
           assert.equal(health.status, 200, 'Worker health endpoint should return 200');
           assert.equal((await health.json()).ok, true, 'Worker health payload should be healthy');
-          const response = await fetch(base + '/api/discovery/restaurants?station=Bugis');
-          const responseText = await response.text();
-          if (response.status === 200) {
-            const data = JSON.parse(responseText);
-            assert.ok(Array.isArray(data.restaurants) && data.restaurants.length >= 3, 'Bugis should provide at least three restaurant candidates');
-            assert.ok(data.attribution.includes('OpenStreetMap contributors'), 'OSM attribution missing');
-            assert.ok(data.restaurants.every(x => x.source_url?.startsWith('https://www.openstreetmap.org/')), 'OSM source links missing');
-            console.log('Live Worker discovery passed with ' + data.restaurants.length + ' candidates.');
-          } else {
-            assert.ok([429,503].includes(response.status), 'Unexpected discovery response: ' + responseText.slice(0,300));
-            assert.match(responseText, /temporarily unavailable|busy/i, 'Upstream outage should be reported clearly for D1 fallback.');
-            console.log('Live Worker returned the expected graceful Overpass throttle/unavailable response.');
+          const sampleStations = ['Bugis', 'Boon Keng', 'Jurong East', 'Tuas Link'];
+          for (const station of sampleStations) {
+            const response = await fetch(base + '/api/discovery/restaurants?station=' + encodeURIComponent(station), {signal: AbortSignal.timeout(25000)});
+            const responseText = await response.text();
+            if (response.status === 200) {
+              const data = JSON.parse(responseText);
+              assert.ok(Array.isArray(data.restaurants) && data.restaurants.length >= 3, station + ' should provide at least three live candidates');
+              assert.ok(data.attribution.includes('OpenStreetMap contributors'), station + ': OSM attribution missing');
+              assert.ok(data.restaurants.every(x => x.source_url?.startsWith('https://www.openstreetmap.org/')), station + ': OSM source links missing');
+              console.log(station + ': live discovery passed with ' + data.restaurants.length + ' candidates.');
+            } else {
+              assert.ok([429,503].includes(response.status), station + ': unexpected discovery response: ' + responseText.slice(0,300));
+              assert.match(responseText, /temporarily unavailable|busy/i, station + ': upstream outage should be reported clearly for D1 fallback.');
+              console.log(station + ': Overpass unavailable; graceful failure response passed.');
+            }
           }
           NODE
       - name: Check patch whitespace
