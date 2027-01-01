@@ -33,10 +33,10 @@ jobs:
           import assert from 'node:assert/strict';
           const html = readFileSync('index.html', 'utf8');
           const js = readFileSync('app.js', 'utf8');
-          for (const id of ['session-form', 'create-session-button', 'create-feedback', 'current-plan', 'plan-status', 'restaurant-list', 'invite-links', 'reservation-followup']) {
+          for (const id of ['session-form', 'create-session-button', 'create-feedback', 'current-plan', 'plan-status', 'restaurant-list', 'share-link', 'share-area', 'join-form', 'reservation-followup']) {
             assert.ok(html.includes('id="' + id + '"'), 'Missing HTML hook: ' + id);
           }
-          for (const marker of ['/api/sessions', '/shortlist', '/votes', '/confirm', 'confirmed_restaurant_id', 'Copy private link', 'Confirm highest-voted restaurant', 'Voting tie', 'Waiting for all votes', 'reservation-followup', 'Find reservation link', 'google.com/search?q=']) {
+          for (const marker of ['/api/sessions', '/shortlist', '/votes', '/confirm', 'confirmed_restaurant_id', 'joinUrl', 'Confirm highest-voted restaurant', 'Voting tie', 'Waiting for all votes', 'reservation-followup', 'Find reservation link', 'google.com/search?q=']) {
             assert.ok(js.includes(marker), 'Missing flow implementation: ' + marker);
           }
           assert.ok(js.includes('/api/discovery/import') && js.includes('shortlist.map(r=>r.id)'), 'Missing OpenStreetMap discovery and automatic MRT-based shortlist generation');
