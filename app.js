@@ -116,7 +116,7 @@ $("#session-form").addEventListener("submit", async event=>{
     $("#share-link").value=sharedUrl;
     $("#share-area").hidden=false;
     $("#join-area").hidden=true;
-    await api("/api/sessions/"+encodeURIComponent(activeSessionId)+"/shortlist",{method:"POST",headers:{Authorization:"Bearer "+data.invites[0].token},body:JSON.stringify({restaurant_ids:shortlist.map(r=>r.id)})});
+    await api("/api/sessions/"+encodeURIComponent(activeSessionId)+"/shortlist",{method:"POST",headers:{Authorization:"Bearer "+data.organiser.token},body:JSON.stringify({restaurant_ids:shortlist.map(r=>r.id)})});
     await loadSession(activeSessionId);
     $("#create-feedback").textContent="Your dinner poll is ready. Share the same voting link with everyone.";
     $("#current-plan").scrollIntoView({behavior:"smooth",block:"start"});
