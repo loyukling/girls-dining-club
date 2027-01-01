@@ -269,6 +269,28 @@ test("all website MRT stations have valid coordinates and generate correct Overp
   }
 });
 
+
+test("all operational MRT stations support OSM import and verified D1 fallback",async()=>{
+  const html=readFileSync(new URL("../index.html",import.meta.url),"utf8");
+  const datalist=html.split('<datalist id="mrt-stations">')[1].split("</datalist>")[0];
+  const stations=[...datalist.matchAll(/<option value="([^"]+)">/g)].map(x=>x[1]);
+  assert.equal(stations.length,149,"Expected all 149 operational MRT stations (LRT excluded)");
+  assert.equal(new Set(stations).size,stations.length,"MRT selector must not contain duplicate station names");
+  for(const station of stations){
+    const ctx=setup(200,[]);
+    for(let i=1;i<=3;i++){
+      const id="fallback-"+station.toLowerCase().replace(/[^a-z0-9]+/g,"-")+"-"+i;
+      ctx.db.restaurants.set(id,{id,name:station+" Verified Restaurant "+i,address:"Singapore",area:station,cuisine:"local",price_band:"S$20",website_url:"",source_url:"https://example.com/"+id,verification_status:"verified"});
+    }
+    const response=await ctx.call("/api/discovery/import","POST",{station,budget:"Under $30"});
+    assert.equal(response.status,201,"Import failed for "+station);
+    const data=await response.json();
+    assert.equal(data.station,station,"Canonical station mismatch for "+station);
+    assert.equal(data.restaurants.length,3,"Expected exactly three fallback restaurants for "+station);
+    assert.ok(data.restaurants.every(x=>x.area===station),"Fallback area mismatch for "+station);
+  }
+});
+
 test("search radius expands from 1.5 km to 3 km to 5 km",async()=>{
   const ctx=setup();
   const radii=[];
