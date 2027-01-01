@@ -152,6 +152,7 @@ const STATIONS={
 "Yio Chu Kang":[1.3817534968318599,103.84480693849162],
 "Yishun":[1.4295722438817275,103.83497264860424]
 };
+const resolveStation=input=>{const raw=clean(input,80).trim().toLowerCase().replace(/\s+/g," ");if(raw==="ang mio kio")return "Ang Mo Kio";return Object.keys(STATIONS).find(name=>name.toLowerCase()===raw)||null;};
 const OSM_ATTRIBUTION="Restaurant data © OpenStreetMap contributors, available under the Open Database License (ODbL).";
 const explicitSgdPrice=t=>{
  const raw=clean(t["price_per_person"]||t["restaurant:price_range"]||t["price_range"]||t["price"],120);
@@ -224,8 +225,8 @@ if(u.pathname==="/api/discovery/restaurants"&&req.method==="GET"){
  return new Response(found.response.body,{status:200,headers});
 }
 if(u.pathname==="/api/discovery/import"&&req.method==="POST"){
- const b=await body(req),station=clean(b&&b.station,80),budget=clean(b&&b.budget,30),cuisine=clean(b&&b.cuisine,80);
- if(!STATIONS[station])return out({error:"Choose a supported Singapore MRT station."},400,h);
+ const b=await body(req),stationInput=clean(b&&b.station,80),station=resolveStation(stationInput),budget=clean(b&&b.budget,30),cuisine=clean(b&&b.cuisine,80);
+ if(!station)return out({error:"Choose a supported Singapore MRT station. For example, select Ang Mo Kio from the station suggestions."},400,h);
  const found=await discoverOsm(station,u.origin,cuisine);
  const osmItems=found.error?[]:selectOsmShortlist(found.items||[],budget);
  const selected=osmItems.map(item=>({...item,id:"osm-"+item.osm_type+"-"+item.osm_id,source:"osm"}));
