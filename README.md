@@ -3,8 +3,9 @@
 A simple public group dining poll: choose an MRT station, automatically discover three nearby restaurant options, share one dinner poll and vote together.
 
 ## Scope
-- Anyone can create a dining session with date, time, preferred **Singapore MRT station**, budget, cuisine and attendees. No account or organiser key is required; the first participant invite is the organiser credential.
+- Anyone can create a dining session with date, time, preferred **Singapore MRT station**, budget and organiser name. No account or organiser key is required. The organiser gets a private browser session; everyone else joins through the same shareable dinner link.
 - Search OpenStreetMap around the selected MRT station, expanding from 1.5 km to 3 km and 5 km when needed. Apply optional cuisine filtering and rank candidates using available price tags and proximity; supplement with verified D1 directory entries mapped to nearby MRT stations within 5 km if OSM returns fewer than three. If fewer than three suitable options exist across both sources, explain how many were found rather than inventing recommendations.
+- Share one session join link with the whole group. Each person enters their name once, receives a browser-scoped participant credential, and votes independently. No individual invite links or accounts are needed.
 - Collect participant votes and let the organiser confirm the restaurant.
 - Export an `.ics` invitation compatible with Apple Calendar, Google Calendar and Outlook.
 - Track restaurant source links and last-verified dates. Mark uncertain closures as **Needs verification**, never as confirmed open.
@@ -64,13 +65,14 @@ The dedicated backend is deployed as `girls-dining-club-api` and uses the dedica
 - OSM data is cached at the Worker edge where supported and includes visible attribution in the website footer. No Google Places API or paid restaurant-data API is used.
 - Restaurant directory fallback: `GET /api/restaurants?q=&area=&cuisine=`
 - Add restaurant suggestion: `POST /api/restaurants` (public; saved as `needs_verification`)
-- Create session: `POST /api/sessions` (public; first participant receives the organiser invite)
+- Create session: `POST /api/sessions` (public; first/organiser name receives an organiser token and the response includes one shared `join_token`)
+- Join session: `POST /api/sessions/:id/join` with `{display_name, join_token}` (public shared-link capability; returns a participant-specific token for this browser)
 - Read session: `GET /api/sessions/:id` with `Authorization: Bearer <member-invite-token>`
 - Cast/update vote: `POST /api/sessions/:id/votes` with a member bearer token
 - The Worker imports selected OSM venues into D1, combines them with verified D1 fallback entries mapped within 5 km of the selected station when needed, preserves each fallback venue's actual MRT area, then the frontend sets exactly three shortlist IDs with `POST /api/sessions/:id/shortlist` using the organiser bearer token. OSM-sourced rows remain marked `needs_verification`; the shortlist endpoint permits them only when their source URL is an OpenStreetMap object URL.
 - Confirm the unique highest-voted restaurant and close voting: `POST /api/sessions/:id/confirm` with the organiser bearer token and an empty JSON body. The Worker calculates the vote totals and requires every participant to vote first; it rejects incomplete, zero-vote and tied results.
 
-The Worker stores only SHA-256 hashes of participant invite tokens. No organiser key is required. Session creation is public. The first participant supplied when creating a session is assigned the organiser role; their private invite token authorises shortlist management and dinner confirmation. Invite links are shown once at session creation; distribute them privately.
+The Worker stores only SHA-256 hashes of participant tokens and the session join token. No organiser key is required. Session creation is public. The organiser token is not included in the shared URL; it remains in the organiser's browser session. The shared join token has participant-creation scope only and cannot manage the shortlist or confirm the winner. Each person opens the same link, enters a display name and receives a separate participant token stored in that browser's session storage. Shared links should still be sent to the intended group; anyone who obtains one can join while voting remains open. Sessions are limited to 12 participants.
 
 ### Restaurant verification
 
@@ -78,4 +80,4 @@ The directory is an internal source for automatic shortlist generation, not a pu
 
 ### Security boundaries
 
-The browser stores a participant invite token in session storage for the current tab. OpenStreetMap data is community-maintained and may be incomplete or out of date; check the linked source and current opening status before visiting. Anyone possessing a participant link can act as that participant, so links must be shared privately. Anyone can create sessions and submit restaurant suggestions. Public restaurant submissions are always stored as `needs_verification`; only a trusted review process should mark them verified. Keep the experience low-friction; consider lightweight rate limiting and publish a clear privacy/retention notice before wider promotion. Do not require accounts or membership.
+The browser stores its participant token in session storage for the current tab. One shared join link is used by all participants; the join token is stored only as a SHA-256 hash in D1 and cannot be used for organiser actions. OpenStreetMap data is community-maintained and may be incomplete or out of date; check the linked source and current opening status before visiting. Anyone possessing a participant link can act as that participant, so links must be shared privately. Anyone can create sessions and submit restaurant suggestions. Public restaurant submissions are always stored as `needs_verification`; only a trusted review process should mark them verified. Keep the experience low-friction; consider lightweight rate limiting and publish a clear privacy/retention notice before wider promotion. Do not require accounts or membership.
