@@ -101,7 +101,7 @@ class FakeDB {
   async batch(statements){const results=[];for(const statement of statements)results.push(await statement.run());return results;}
 }
 function setup(overpassStatus=200,elements=osmElements) {
-  const db=new FakeDB(),cache=new Map();let upstreamCalls=0;
+  const db=new FakeDB(),cache=new Map(),upstreamQueries=[];let upstreamCalls=0;
   globalThis.caches={default:{
     async match(request){const value=cache.get(request.url);return value?value.clone():undefined;},
     async put(request,response){cache.set(request.url,response.clone());}
@@ -122,7 +122,7 @@ function setup(overpassStatus=200,elements=osmElements) {
     const req=new Request("https://worker.test"+path,{method,headers,body:payload===null?undefined:JSON.stringify(payload)});
     return worker.fetch(req,env);
   };
-  return {db,call,getUpstreamCalls:()=>upstreamCalls};
+  return {db,call,getUpstreamCalls:()=>upstreamCalls,getQueries:()=>upstreamQueries.slice()};
 }
 
 test("MRT discovery returns restaurant candidates for a three-option shortlist and caches the GET result",async()=>{
