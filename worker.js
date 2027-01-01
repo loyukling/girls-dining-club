@@ -66,14 +66,19 @@ async function discoverOsm(station,origin){
  const point=STATIONS[station];if(!point)return {error:"Choose a supported Singapore MRT station.",status:400};
  const key=new Request(origin+"/__osm-cache/"+encodeURIComponent(station.toLowerCase()));
  try{const cached=await caches.default.match(key);if(cached){const cachedData=await cached.clone().json();return {response:cached,hit:true,items:cachedData.restaurants||[],radius_m:cachedData.radius_m||1500};}}catch{}
- let lastItems=[],usedRadius=1500;
+ let lastItems=[],usedRadius=1500,lastError=null;
+ const endpoints=["https://overpass.private.coffee/api/interpreter","https://overpass-api.de/api/interpreter","https://overpass.kumi.systems/api/interpreter"];
  for(const radius of [1500,3000,5000]){
   usedRadius=radius;
-  let upstream;
-  try{upstream=await fetch("https://overpass.private.coffee/api/interpreter",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded;charset=UTF-8","User-Agent":"GirlsDiningClub/1.0 (Singapore community dining poll)"},body:"data="+encodeURIComponent(buildOverpassQuery(point[0],point[1],radius)),signal:AbortSignal.timeout(18000)});}
-  catch{return {error:"OpenStreetMap is temporarily unavailable. Please try again shortly; no restaurants were imported.",status:503};}
-  if(!upstream.ok)return {error:upstream.status===429?"OpenStreetMap is busy (rate limited). Please wait a moment and try again.":"OpenStreetMap is temporarily unavailable. Please try again later.",status:upstream.status===429?429:503};
-  let payload;try{payload=await upstream.json();}catch{return {error:"OpenStreetMap returned an unreadable response. Please try again later.",status:502};}
+  let payload=null;
+  for(const endpoint of endpoints){
+   try{
+    const upstream=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded;charset=UTF-8","User-Agent":"GirlsDiningClub/1.0 (Singapore community dining poll)"},body:"data="+encodeURIComponent(buildOverpassQuery(point[0],point[1],radius)),signal:AbortSignal.timeout(12000)});
+    if(!upstream.ok){lastError=upstream.status;continue;}
+    payload=await upstream.json();break;
+   }catch(error){lastError=error?.name||"network";continue;}
+  }
+  if(!payload)continue;
   const seen=new Set(),items=[];
   for(const el of payload.elements||[]){
    const item=normalizeOsm(el,point,station);if(!item)continue;
@@ -83,7 +88,7 @@ async function discoverOsm(station,origin){
   lastItems=items;
   if(items.length>=3)break;
  }
- const response=new Response(JSON.stringify({restaurants:lastItems.slice(0,60),station,radius_m:usedRadius,attribution:OSM_ATTRIBUTION,source:"OpenStreetMap"}),{headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"public, max-age=300, s-maxage=14400"}});
+ if(!lastItems.length&&lastError!==null)return {error:"OpenStreetMap discovery is temporarily unavailable across the available Overpass services.",status:503}; const response=new Response(JSON.stringify({restaurants:lastItems.slice(0,60),station,radius_m:usedRadius,attribution:OSM_ATTRIBUTION,source:"OpenStreetMap"}),{headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"public, max-age=300, s-maxage=14400"}});
  try{await caches.default.put(key,response.clone());}catch{}
  return {response,hit:false,items:lastItems,radius_m:usedRadius};
 }
@@ -105,13 +110,18 @@ if(u.pathname==="/api/discovery/import"&&req.method==="POST"){
  const osmItems=found.error?[]:selectOsmShortlist(found.items||[],budget);
  const selected=osmItems.map(item=>({...item,id:"osm-"+item.osm_type+"-"+item.osm_id,source:"osm"}));
  if(selected.length<3){
-  const directory=await env.DB.prepare("SELECT id,name,address,area,cuisine,price_band,website_url,source_url,verification_status FROM restaurants WHERE verification_status='verified' AND area=? ORDER BY last_verified_at DESC,name LIMIT 60").bind(station).all();
+  const directory=await env.DB.prepare("SELECT id,name,address,area,cuisine,price_band,website_url,source_url,verification_status FROM restaurants WHERE verification_status='verified' ORDER BY last_verified_at DESC,name LIMIT 500").all();
   const cap=budgetCap(budget);
   const priceValue=value=>{const match=String(value||"").match(/(?:S\$|SGD\s*)(\d+(?:\.\d+)?)/i);return match?Number(match[1]):null;};
-  const candidates=(directory.results||[]).map(r=>({...r,price_value:priceValue(r.price_band),distance_m:999999,source:"d1"}));
+  const originPoint=STATIONS[station];
+  const candidates=(directory.results||[]).map(r=>{
+   const stationPoint=STATIONS[r.area];
+   const distance_m=stationPoint?osmDistance(originPoint,stationPoint):Infinity;
+   return {...r,price_value:priceValue(r.price_band),distance_m,source:"d1"};
+  }).filter(r=>r.distance_m<=5000);
   candidates.sort((a,b)=>{
    const rank=x=>x.price_value===null?1:x.price_value<=cap?0:2;
-   return rank(a)-rank(b)||(a.price_value??Infinity)-(b.price_value??Infinity)||a.name.localeCompare(b.name);
+   return rank(a)-rank(b)||a.distance_m-b.distance_m||(a.price_value??Infinity)-(b.price_value??Infinity)||a.name.localeCompare(b.name);
   });
   for(const item of candidates){
    if(selected.length>=3)break;
@@ -119,7 +129,7 @@ if(u.pathname==="/api/discovery/import"&&req.method==="POST"){
    selected.push(item);
   }
  }
- if(selected.length!==3)return out({error:"We found "+selected.length+" of 3 restaurants near "+station+". OpenStreetMap discovery"+(found.error?" was unavailable":" returned too few listings")+", and the verified directory did not have enough additional entries. Try another MRT station or try again later.",found:selected.length,required:3},422,h);
+ if(selected.length!==3)return out({error:"We found "+selected.length+" of 3 restaurants near "+station+". OpenStreetMap discovery"+(found.error?" was unavailable":" returned too few listings")+", and the verified directory had too few nearby entries within 5 km. Try another MRT station or try again later.",found:selected.length,required:3},422,h);
  const osmSelected=selected.filter(x=>x.source==="osm");
  if(osmSelected.length){
   const stmts=[];
