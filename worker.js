@@ -62,9 +62,9 @@ const normalizeOsm=(el,point,station)=>{
  const price=explicitSgdPrice(t);
  return {osm_type:type,osm_id:Number(el.id),name:clean(t.name,120),address:clean(address,200),area:station,cuisine:clean(t.cuisine,80),website_url:safeWebsite(t.website||t["contact:website"]),opening_hours:clean(t.opening_hours,120),price_band:price?.label||"",price_value:price?.value??null,distance_m:Math.round(osmDistance(point,[lat,lon])),source_url:"https://www.openstreetmap.org/"+type+"/"+el.id};
 };
-async function discoverOsm(station,origin){
+async function discoverOsm(station,origin,cuisine=""){
  const point=STATIONS[station];if(!point)return {error:"Choose a supported Singapore MRT station.",status:400};
- const key=new Request(origin+"/__osm-cache/"+encodeURIComponent(station.toLowerCase()));
+ const cuisineKey=clean(cuisine,80).toLowerCase();\n const key=new Request(origin+"/__osm-cache/"+encodeURIComponent(station.toLowerCase()+"/"+cuisineKey));
  try{const cached=await caches.default.match(key);if(cached){const cachedData=await cached.clone().json();return {response:cached,hit:true,items:cachedData.restaurants||[],radius_m:cachedData.radius_m||1500};}}catch{}
  let lastItems=[],usedRadius=1500,lastError=null;
  const endpoints=["https://overpass.private.coffee/api/interpreter","https://overpass-api.de/api/interpreter","https://overpass.kumi.systems/api/interpreter"];
@@ -99,12 +99,12 @@ export default {async scheduled(controller,env){await env.DB.prepare("UPDATE res
 
 if(u.pathname==="/api/discovery/restaurants"&&req.method==="GET"){
  const station=clean(u.searchParams.get("station"),80);
- const found=await discoverOsm(station,u.origin);if(found.error)return out({error:found.error},found.status,h);
+ const cuisine=clean(u.searchParams.get("cuisine"),80);\n const found=await discoverOsm(station,u.origin,cuisine);if(found.error)return out({error:found.error},found.status,h);
  const headers=new Headers(found.response.headers);for(const [k,v] of Object.entries(h))headers.set(k,v);headers.set("X-Discovery-Cache",found.hit?"HIT":"MISS");
  return new Response(found.response.body,{status:200,headers});
 }
 if(u.pathname==="/api/discovery/import"&&req.method==="POST"){
- const b=await body(req),station=clean(b&&b.station,80),budget=clean(b&&b.budget,30);
+ const b=await body(req),station=clean(b&&b.station,80),budget=clean(b&&b.budget,30),cuisine=clean(b&&b.cuisine,80);
  if(!STATIONS[station])return out({error:"Choose a supported Singapore MRT station."},400,h);
  const found=await discoverOsm(station,u.origin);
  const osmItems=found.error?[]:selectOsmShortlist(found.items||[],budget);
@@ -118,7 +118,7 @@ if(u.pathname==="/api/discovery/import"&&req.method==="POST"){
    const stationPoint=STATIONS[r.area];
    const distance_m=stationPoint?osmDistance(originPoint,stationPoint):Infinity;
    return {...r,price_value:priceValue(r.price_band),distance_m,source:"d1"};
-  }).filter(r=>r.distance_m<=5000);
+  }).filter(r=>r.distance_m<=5000&&(!cuisine||String(r.cuisine||"").toLowerCase().split(/[;,]/).some(value=>value.trim()===cuisine.toLowerCase())));
   candidates.sort((a,b)=>{
    const rank=x=>x.price_value===null?1:x.price_value<=cap?0:2;
    return rank(a)-rank(b)||a.distance_m-b.distance_m||(a.price_value??Infinity)-(b.price_value??Infinity)||a.name.localeCompare(b.name);
