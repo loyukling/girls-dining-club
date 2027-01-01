@@ -64,7 +64,8 @@ const normalizeOsm=(el,point,station)=>{
 };
 async function discoverOsm(station,origin,cuisine=""){
  const point=STATIONS[station];if(!point)return {error:"Choose a supported Singapore MRT station.",status:400};
- const cuisineKey=clean(cuisine,80).toLowerCase();\n const key=new Request(origin+"/__osm-cache/"+encodeURIComponent(station.toLowerCase()+"/"+cuisineKey));
+ const cuisineKey=clean(cuisine,80).toLowerCase();
+ const key=new Request(origin+"/__osm-cache/"+encodeURIComponent(station.toLowerCase()+"/"+cuisineKey));
  try{const cached=await caches.default.match(key);if(cached){const cachedData=await cached.clone().json();return {response:cached,hit:true,items:cachedData.restaurants||[],radius_m:cachedData.radius_m||1500};}}catch{}
  let lastItems=[],usedRadius=1500,lastError=null;
  const endpoints=["https://overpass.private.coffee/api/interpreter","https://overpass-api.de/api/interpreter","https://overpass.kumi.systems/api/interpreter"];
