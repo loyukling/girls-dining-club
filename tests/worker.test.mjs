@@ -225,9 +225,9 @@ test("all website MRT stations have valid coordinates and generate correct Overp
   const source=readFileSync(new URL("../worker.js",import.meta.url),"utf8");
   const datalist=html.split('<datalist id="mrt-stations">')[1].split("</datalist>")[0];
   const stations=[...datalist.matchAll(/<option value="([^"]+)">/g)].map(x=>x[1]);
-  const block=source.match(/const STATIONS=\\{([\\s\\S]*?)\\n\\};/);
+  const block=source.match(/const STATIONS=\{([\s\S]*?)\n\};/);
   assert.ok(block,"MRT station coordinate catalogue missing");
-  const coordinates=Object.fromEntries([...block[1].matchAll(/"([^"]+)":\\[([0-9.]+),([0-9.]+)\\]/g)].map(x=>[x[1],[Number(x[2]),Number(x[3])]]));
+  const coordinates=Object.fromEntries([...block[1].matchAll(/"([^"]+)":\[([0-9.]+),([0-9.]+)\]/g)].map(x=>[x[1],[Number(x[2]),Number(x[3])]]));
   assert.equal(Object.keys(coordinates).length,stations.length,"UI and Worker station lists must match");
   for(const station of stations){
     const point=coordinates[station];
