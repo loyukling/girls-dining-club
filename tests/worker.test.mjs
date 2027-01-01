@@ -83,8 +83,7 @@ class FakeStatement {
       }).map(id=>({id}))};
     }
     if(s.startsWith("SELECT id,name,address,area,cuisine,price_band,website_url,source_url,verification_status FROM restaurants")) {
-      const station=p[0];
-      return {results:[...this.db.restaurants.values()].filter(x=>x.verification_status==="verified"&&x.area===station).map(x=>({...x}))};
+      return {results:[...this.db.restaurants.values()].filter(x=>x.verification_status==="verified").map(x=>({...x}))};
     }
     if(s.startsWith("SELECT sr.restaurant_id,COUNT(v.participant_id) AS votes")) {
       const sid=p[0];
