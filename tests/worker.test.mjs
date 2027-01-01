@@ -19,7 +19,7 @@ class FakeStatement {
   async run() {
     const p=this.params,s=this.sql;
     if(s.startsWith("INSERT INTO dining_sessions")) {
-      this.db.sessions.set(p[0],{id:p[0],title:p[1],dinner_date:p[2],dinner_time:p[3],area:p[4],budget:p[5],cuisine:p[6],status:"voting"});
+      this.db.sessions.set(p[0],{id:p[0],title:p[1],dinner_date:p[2],dinner_time:p[3],area:p[4],budget:p[5],cuisine:p[6],join_token_hash:p[7]||null,status:"voting"});
       return {meta:{changes:1}};
     }
     if(s.startsWith("INSERT INTO participants")) {
@@ -59,6 +59,9 @@ class FakeStatement {
     if(s.startsWith("SELECT id,display_name,role FROM participants")) {
       const row=this.db.participants.find(x=>x.session_id===p[0]&&x.token_hash===p[1]);
       return row?{id:row.id,display_name:row.display_name,role:row.role}:null;
+    }
+    if(s.startsWith("SELECT status,join_token_hash FROM dining_sessions")) {
+      const row=this.db.sessions.get(p[0]);return row?{status:row.status,join_token_hash:row.join_token_hash}:null;
     }
     if(s.startsWith("SELECT status FROM dining_sessions")) {
       const row=this.db.sessions.get(p[0]);return row?{status:row.status}:null;
@@ -189,23 +192,46 @@ test("OSM import stays needs_verification and the existing shortlist-vote-confir
   });
   assert.equal(createdResponse.status,201);
   const created=await createdResponse.json();
-  const organiser=created.invites[0],member=created.invites[1];
+  const organiser=created.organiser;
+  const joinedResponse=await ctx.call("/api/sessions/"+created.session_id+"/join","POST",{display_name:"Member",join_token:created.join_token});
+  assert.equal(joinedResponse.status,201);
+  const member=(await joinedResponse.json()).token;
   const shortlistResponse=await ctx.call("/api/sessions/"+created.session_id+"/shortlist","POST",{restaurant_ids:ids},organiser.token);
   assert.equal(shortlistResponse.status,200,"Three OSM needs_verification records must be allowed into the shortlist");
 
   const firstVote=await ctx.call("/api/sessions/"+created.session_id+"/votes","POST",{restaurant_id:ids[0]},organiser.token);
-  const secondVote=await ctx.call("/api/sessions/"+created.session_id+"/votes","POST",{restaurant_id:ids[1]},member.token);
+  const secondVote=await ctx.call("/api/sessions/"+created.session_id+"/votes","POST",{restaurant_id:ids[1]},member);
   assert.equal(firstVote.status,200);
   assert.equal(secondVote.status,200);
 
   const tied=await ctx.call("/api/sessions/"+created.session_id+"/confirm","POST",{},organiser.token);
   assert.equal(tied.status,409,"A tied vote must not be confirmed");
 
-  const changedVote=await ctx.call("/api/sessions/"+created.session_id+"/votes","POST",{restaurant_id:ids[0]},member.token);
+  const changedVote=await ctx.call("/api/sessions/"+created.session_id+"/votes","POST",{restaurant_id:ids[0]},member);
   assert.equal(changedVote.status,200);
   const confirmed=await ctx.call("/api/sessions/"+created.session_id+"/confirm","POST",{},organiser.token);
   assert.equal(confirmed.status,200);
   assert.equal((await confirmed.json()).restaurant_id,ids[0]);
+});
+
+test("one shared join token creates separate participant credentials without exposing organiser permissions",async()=>{
+  const ctx=setup();
+  const createdResponse=await ctx.call("/api/sessions","POST",{title:"Shared link test",date:"2027-01-20",time:"19:00",area:"Bugis",budget:"Under $30",cuisine:"",members:["Organiser"]});
+  assert.equal(createdResponse.status,201);
+  const created=await createdResponse.json();
+  assert.ok(created.join_token);
+  assert.ok(created.organiser.token);
+  assert.notEqual(created.join_token,created.organiser.token);
+  const first=await ctx.call("/api/sessions/"+created.session_id+"/join","POST",{display_name:"Friend A",join_token:created.join_token});
+  const second=await ctx.call("/api/sessions/"+created.session_id+"/join","POST",{display_name:"Friend B",join_token:created.join_token});
+  assert.equal(first.status,201);
+  assert.equal(second.status,201);
+  const a=await first.json(),b=await second.json();
+  assert.notEqual(a.token,b.token);
+  const cannotConfirm=await ctx.call("/api/sessions/"+created.session_id+"/confirm","POST",{},a.token);
+  assert.equal(cannotConfirm.status,403);
+  const bad=await ctx.call("/api/sessions/"+created.session_id+"/join","POST",{display_name:"Intruder",join_token:"wrong-token"});
+  assert.equal(bad.status,403);
 });
 
 test("every MRT station offered by the website has a coordinate",()=>{
