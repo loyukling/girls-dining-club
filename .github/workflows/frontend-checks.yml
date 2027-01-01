@@ -53,7 +53,7 @@ jobs:
           assert.ok(worker.includes('caches.default') && worker.includes('s-maxage=14400'), 'Missing edge cache');
           assert.ok(worker.includes('OpenStreetMap contributors') && worker.includes('ODbL'), 'Missing OSM attribution');
           assert.ok(worker.includes("verification_status='needs_verification'") && worker.includes("source_url LIKE 'https://www.openstreetmap.org/%'"), 'OSM verification status or shortlist exception missing');
-          assert.ok(worker.includes('action==="votes"') && worker.includes('action==="shortlist"') && worker.includes('action==="confirm"'), 'Existing voting workflow routes missing');
+          assert.ok(worker.includes('action==="join"') && worker.includes('action==="votes"') && worker.includes('action==="shortlist"') && worker.includes('action==="confirm"'), 'Shared join or voting workflow routes missing');
           assert.ok(!html.includes('THE RESTAURANT EDIT') && !html.includes('restaurant-form'), 'Public restaurant directory UI should stay hidden');
           console.log('Critical dinner planning, invite, shortlist, vote and confirmation hooks are present.');
           NODE
