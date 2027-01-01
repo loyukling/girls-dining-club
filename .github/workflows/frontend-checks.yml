@@ -41,7 +41,9 @@ jobs:
           assert.ok(js.includes('budget:String(d.get("budget")||"")'), 'Budget is not passed to OSM import');
           const worker = readFileSync('worker.js', 'utf8');
           assert.ok(worker.includes('const STATIONS=') && worker.includes("around:'+radius") && worker.includes('[1500,3000,5000]'), 'Missing MRT coordinate catalogue or expanding 1.5/3/5 km search radius');
-          assert.ok(worker.includes('cuisineKey') && worker.includes('distance_m<=5000'), 'Cuisine filtering or nearby D1 fallback is missing');\n          const tests = readFileSync('tests/worker.test.mjs', 'utf8');\n          for (const marker of ['all website MRT stations', 'search radius expands', 'cuisine filters', 'actual mapped MRT area', 'budget ranking']) assert.ok(tests.includes(marker), 'Missing automated discovery test: ' + marker);
+          assert.ok(worker.includes('cuisineKey') && worker.includes('distance_m<=5000'), 'Cuisine filtering or nearby D1 fallback is missing');
+          const tests = readFileSync('tests/worker.test.mjs', 'utf8');
+          for (const marker of ['all website MRT stations', 'search radius expands', 'cuisine filters', 'actual mapped MRT area', 'budget ranking']) assert.ok(tests.includes(marker), 'Missing automated discovery test: ' + marker);
           assert.ok(js.includes('shortlist.length!==3') && js.includes('list.length===3'), 'Three-restaurant shortlist flow missing');
           assert.ok(!html.includes('name="cuisine"'), 'Cuisine input should be removed from the organiser form');
           assert.ok(worker.includes('/api/discovery/restaurants'), 'GET restaurant discovery endpoint missing');
