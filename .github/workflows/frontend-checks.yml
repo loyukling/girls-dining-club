@@ -67,7 +67,9 @@ jobs:
           const health = await fetch(base + '/health');
           assert.equal(health.status, 200, 'Worker health endpoint should return 200');
           assert.equal((await health.json()).ok, true, 'Worker health payload should be healthy');
-          const sampleStations = process.env.GITHUB_EVENT_NAME === 'schedule'\n            ? ['Bugis', 'Boon Keng', 'Jurong East', 'Tuas Link']\n            : ['Bugis'];
+          const sampleStations = process.env.GITHUB_EVENT_NAME === 'schedule'
+            ? ['Bugis', 'Boon Keng', 'Jurong East', 'Tuas Link']
+            : ['Bugis'];
           for (const station of sampleStations) {
             const response = await fetch(base + '/api/discovery/restaurants?station=' + encodeURIComponent(station), {signal: AbortSignal.timeout(120000)});
             const responseText = await response.text();
