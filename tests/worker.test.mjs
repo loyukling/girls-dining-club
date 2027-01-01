@@ -249,7 +249,7 @@ test("search radius expands from 1.5 km to 3 km to 5 km",async()=>{
   globalThis.fetch=async(url,options={})=>{
     if(String(url).includes("overpass")){
       const query=decodeURIComponent(String(options.body||"").replace(/^data=/,""));
-      radii.push(Number(query.match(/around:(\\d+),/)?.[1]));
+      radii.push(Number(query.match(/around:(\d+),/)?.[1]));
       const count=radii.length===1?0:radii.length===2?1:3;
       return new Response(JSON.stringify({elements:osmElements.slice(0,count)}),{status:200});
     }
