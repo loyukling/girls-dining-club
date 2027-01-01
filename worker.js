@@ -108,7 +108,7 @@ if(u.pathname==="/api/discovery/restaurants"&&req.method==="GET"){
 if(u.pathname==="/api/discovery/import"&&req.method==="POST"){
  const b=await body(req),station=clean(b&&b.station,80),budget=clean(b&&b.budget,30),cuisine=clean(b&&b.cuisine,80);
  if(!STATIONS[station])return out({error:"Choose a supported Singapore MRT station."},400,h);
- const found=await discoverOsm(station,u.origin);
+ const found=await discoverOsm(station,u.origin,cuisine);
  const osmItems=found.error?[]:selectOsmShortlist(found.items||[],budget);
  const selected=osmItems.map(item=>({...item,id:"osm-"+item.osm_type+"-"+item.osm_id,source:"osm"}));
  if(selected.length<3){
