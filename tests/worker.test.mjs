@@ -169,8 +169,8 @@ test("discovery rejects unknown stations and handles Overpass rate limits",async
   assert.equal(invalid.getUpstreamCalls(),0);
   const limited=setup(429);
   const response=await limited.call("/api/discovery/restaurants?station=Bugis");
-  assert.equal(response.status,429);
-  assert.match((await response.json()).error,/busy/i);
+  assert.equal(response.status,503,"All configured Overpass endpoints unavailable should return a graceful 503");
+  assert.match((await response.json()).error,/temporarily unavailable|busy/i);
 });
 
 test("OSM import stays needs_verification and the existing shortlist-vote-confirm flow still works",async()=>{
