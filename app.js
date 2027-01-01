@@ -109,7 +109,7 @@ $("#session-form").addEventListener("submit", async event=>{
     const shortlist=(imported.restaurants||[]).slice(0,3);
     if(shortlist.length!==3) throw new Error("We found "+shortlist.length+" of 3 restaurants near "+station+". Try another MRT station or try again later.");
     submitButton.textContent="Creating your dinner…";
-    const data=await api("/api/sessions",{method:"POST",body:JSON.stringify({title:d.get("title"),date:d.get("date"),time:d.get("time"),area:d.get("area"),budget:d.get("budget"),cuisine:"",members:[organiserName]})});
+    const data=await api("/api/sessions",{method:"POST",body:JSON.stringify({title:d.get("title"),date:d.get("date"),time:d.get("time"),area:imported.station||station,budget:d.get("budget"),cuisine:"",members:[organiserName]})});
     activeSessionId=data.session_id;
     sessionStorage.setItem(tokenKey(activeSessionId),data.organiser.token);
     const sharedUrl=joinUrl(activeSessionId,data.join_token);
