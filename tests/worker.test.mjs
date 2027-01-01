@@ -108,7 +108,7 @@ function setup(overpassStatus=200,elements=osmElements) {
     async put(request,response){cache.set(request.url,response.clone());}
   }};
   globalThis.fetch=async (url,options={})=>{
-    if(String(url).includes("overpass.private.coffee")){
+    if(String(url).includes("overpass")){
       upstreamCalls++;
       if(overpassStatus!==200)return new Response("busy",{status:overpassStatus});
       return new Response(JSON.stringify({elements}),{status:200,headers:{"Content-Type":"application/json"}});
@@ -150,6 +150,17 @@ test("three-option import supplements short OSM results with verified D1 entries
   assert.equal(data.restaurants.length,3);
   assert.ok(data.restaurants.some(x=>x.id==="d1-bugis-1"));
   assert.equal(ctx.db.restaurants.get("d1-bugis-1").verification_status,"verified");
+});
+
+test("D1 fallback can supplement from a nearby MRT station within five kilometres",async()=>{
+  const ctx=setup(503,[]);
+  ctx.db.restaurants.set("d1-kallang-1",{id:"d1-kallang-1",name:"Kallang Verified Restaurant",address:"Kallang",area:"Kallang",cuisine:"local",price_band:"S$25",website_url:"https://example.com/kallang",source_url:"https://example.com/source",verification_status:"verified"});
+  ctx.db.restaurants.set("d1-far-1",{id:"d1-far-1",name:"Far Verified Restaurant",address:"Jurong",area:"Jurong East",cuisine:"local",price_band:"S$20",website_url:"",source_url:"https://example.com/far",verification_status:"verified"});
+  const response=await ctx.call("/api/discovery/import","POST",{station:"Boon Keng",budget:"Under $30"});
+  assert.equal(response.status,422,"Only one nearby D1 venue must not be presented as three");
+  const data=await response.json();
+  assert.equal(data.found,1);
+  assert.equal(data.required,3);
 });
 
 test("discovery rejects unknown stations and handles Overpass rate limits",async()=>{
