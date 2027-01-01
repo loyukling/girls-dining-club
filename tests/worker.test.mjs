@@ -218,3 +218,82 @@ test("every MRT station offered by the website has a coordinate",()=>{
   const coordinateStations=[...block[1].matchAll(/"([^"]+)":\[/g)].map(x=>x[1]).sort();
   assert.deepEqual(coordinateStations,uiStations,"Website MRT options and Worker coordinates must stay in sync");
 });
+
+
+test("all website MRT stations have valid coordinates and generate correct Overpass queries",async()=>{
+  const html=readFileSync(new URL("../index.html",import.meta.url),"utf8");
+  const source=readFileSync(new URL("../worker.js",import.meta.url),"utf8");
+  const datalist=html.split('<datalist id="mrt-stations">')[1].split("</datalist>")[0];
+  const stations=[...datalist.matchAll(/<option value="([^"]+)">/g)].map(x=>x[1]);
+  const block=source.match(/const STATIONS=\\{([\\s\\S]*?)\\n\\};/);
+  assert.ok(block,"MRT station coordinate catalogue missing");
+  const coordinates=Object.fromEntries([...block[1].matchAll(/"([^"]+)":\\[([0-9.]+),([0-9.]+)\\]/g)].map(x=>[x[1],[Number(x[2]),Number(x[3])]]));
+  assert.equal(Object.keys(coordinates).length,stations.length,"UI and Worker station lists must match");
+  for(const station of stations){
+    const point=coordinates[station];
+    assert.ok(point,"Missing coordinates for "+station);
+    assert.ok(point[0]>=1.15&&point[0]<=1.5,"Invalid latitude for "+station);
+    assert.ok(point[1]>=103.6&&point[1]<=104.1,"Invalid longitude for "+station);
+    const ctx=setup();
+    const response=await ctx.call("/api/discovery/restaurants?station="+encodeURIComponent(station));
+    assert.equal(response.status,200,"Station rejected: "+station);
+    const query=decodeURIComponent(ctx.getQueries()[0].replace(/^data=/,""));
+    assert.ok(query.includes("around:1500,"),"Initial radius missing for "+station);
+    assert.ok(query.includes(point[0]+","+point[1]),"Incorrect coordinates in query for "+station);
+  }
+});
+
+test("search radius expands from 1.5 km to 3 km to 5 km",async()=>{
+  const ctx=setup();
+  const radii=[];
+  globalThis.fetch=async(url,options={})=>{
+    if(String(url).includes("overpass")){
+      const query=decodeURIComponent(String(options.body||"").replace(/^data=/,""));
+      radii.push(Number(query.match(/around:(\\d+),/)?.[1]));
+      const count=radii.length===1?0:radii.length===2?1:3;
+      return new Response(JSON.stringify({elements:osmElements.slice(0,count)}),{status:200});
+    }
+    throw new Error("Unexpected network request: "+url);
+  };
+  const response=await ctx.call("/api/discovery/restaurants?station=Bugis");
+  assert.equal(response.status,200);
+  assert.deepEqual(radii,[1500,3000,5000]);
+});
+
+test("cuisine filters are applied to OSM and verified D1 fallback candidates",async()=>{
+  const mixed=[
+    {type:"node",id:820001,lat:1.3001,lon:103.8562,tags:{amenity:"restaurant",name:"Italian One",cuisine:"italian"}},
+    {type:"node",id:820002,lat:1.3002,lon:103.8563,tags:{amenity:"restaurant",name:"Japanese One",cuisine:"japanese"}},
+    {type:"node",id:820003,lat:1.3003,lon:103.8564,tags:{amenity:"restaurant",name:"Italian Two",cuisine:"italian"}},
+    {type:"node",id:820004,lat:1.3004,lon:103.8565,tags:{amenity:"restaurant",name:"Italian Three",cuisine:"italian"}}
+  ];
+  const ctx=setup(200,mixed);
+  const response=await ctx.call("/api/discovery/import","POST",{station:"Bugis",budget:"Under $30",cuisine:"italian"});
+  assert.equal(response.status,201);
+  const data=await response.json();
+  assert.equal(data.restaurants.length,3);
+  assert.ok(data.restaurants.every(x=>x.cuisine.toLowerCase().split(/[;,]/).includes("italian")));
+});
+
+test("D1 fallback keeps the actual mapped MRT area for nearby venues",async()=>{
+  const ctx=setup(503,[]);
+  for(const [id,name,area] of [
+    ["d1-kallang-1","Kallang One","Kallang"],
+    ["d1-kallang-2","Kallang Two","Kallang"],
+    ["d1-lavender-1","Lavender One","Lavender"]
+  ])ctx.db.restaurants.set(id,{id,name,address:area,area,cuisine:"local",price_band:"S$20",website_url:"",source_url:"https://example.com/"+id,verification_status:"verified"});
+  const response=await ctx.call("/api/discovery/import","POST",{station:"Boon Keng",budget:"Under $30"});
+  assert.equal(response.status,201);
+  const data=await response.json();
+  assert.equal(data.restaurants.length,3);
+  assert.deepEqual(data.restaurants.map(x=>x.area).sort(),["Kallang","Kallang","Lavender"]);
+});
+
+test("budget ranking prefers in-budget and unknown-price options over expensive options",async()=>{
+  const ctx=setup(200,osmElements);
+  const response=await ctx.call("/api/discovery/import","POST",{station:"Bugis",budget:"Under $30"});
+  assert.equal(response.status,201);
+  const data=await response.json();
+  assert.equal(data.restaurants.length,3);
+  assert.ok(!data.restaurants.some(x=>x.name==="Over Budget"));
+});
