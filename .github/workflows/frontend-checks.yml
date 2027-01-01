@@ -42,6 +42,8 @@ jobs:
           assert.ok(js.includes('/api/discovery/import') && js.includes('shortlist.map(r=>r.id)'), 'Missing OpenStreetMap discovery and automatic MRT-based shortlist generation');
           assert.ok(js.includes('budget:String(d.get("budget")||"")'), 'Budget is not passed to OSM import');
           const worker = readFileSync('worker.js', 'utf8');
+          assert.equal((html.match(/<option value=/g)||[]).length, 149, 'Expected all 149 operational MRT stations in selector');
+          for (const station of ['Bedok South', 'Sungei Bedok', 'Xilin', 'Keppel', 'Cantonment', 'Prince Edward Road']) assert.ok(html.includes('value="'+station+'"') && worker.includes('"'+station+'":['), 'Missing new operational MRT station: ' + station);
           assert.ok(worker.includes('const STATIONS=') && worker.includes("around:'+radius") && worker.includes('[1500,3000,5000]'), 'Missing MRT coordinate catalogue or expanding 1.5/3/5 km search radius');
           assert.ok(worker.includes('cuisineKey') && worker.includes('distance_m<=5000'), 'Cuisine filtering or nearby D1 fallback is missing');
           const tests = readFileSync('tests/worker.test.mjs', 'utf8');
