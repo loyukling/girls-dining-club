@@ -100,7 +100,8 @@ export default {async scheduled(controller,env){await env.DB.prepare("UPDATE res
 
 if(u.pathname==="/api/discovery/restaurants"&&req.method==="GET"){
  const station=clean(u.searchParams.get("station"),80);
- const cuisine=clean(u.searchParams.get("cuisine"),80);\n const found=await discoverOsm(station,u.origin,cuisine);if(found.error)return out({error:found.error},found.status,h);
+ const cuisine=clean(u.searchParams.get("cuisine"),80);
+ const found=await discoverOsm(station,u.origin,cuisine);if(found.error)return out({error:found.error},found.status,h);
  const headers=new Headers(found.response.headers);for(const [k,v] of Object.entries(h))headers.set(k,v);headers.set("X-Discovery-Cache",found.hit?"HIT":"MISS");
  return new Response(found.response.body,{status:200,headers});
 }
