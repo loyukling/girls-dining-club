@@ -2,7 +2,7 @@ const API_BASE = "https://girls-dining-club-api.krystaloyukling.workers.dev";
 const $ = (selector) => document.querySelector(selector);
 let activeSessionId = null;
 let activeSession = null;
-let currentInviteLinks = [];
+let sharedJoinToken = null;
 
 const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const tokenKey = id => "gdc:invite:" + id;
@@ -15,11 +15,11 @@ async function api(path, options={}) {
   if (!response.ok) throw new Error(data.error || "API request failed (" + response.status + ")");
   return data;
 }
-function inviteUrl(sessionId, token) {
+function joinUrl(sessionId, token) {
   const u = new URL(location.href);
   u.search = "";
   u.searchParams.set("session", sessionId);
-  u.hash = "invite=" + encodeURIComponent(token);
+  u.hash = "join=" + encodeURIComponent(token);
   return u.toString();
 }
 function singaporeUtc(date,time) {
@@ -32,7 +32,7 @@ const icsEscape=s=>String(s).replace(/\\/g,"\\\\").replace(/\n/g,"\\n").replace(
 async function loadSession(id) {
   activeSessionId = id;
   const token = currentToken();
-  if (!token) throw new Error("This tab does not have a member invite. Open your personal invitation link.");
+  if (!token) throw new Error("Enter your name in the join panel to access this shared dinner poll.");
   const data = await api("/api/sessions/" + encodeURIComponent(id), {headers:{Authorization:"Bearer " + token}});
   activeSession = data;
   const s = data.session;
@@ -97,10 +97,10 @@ $("#session-form").addEventListener("submit", async event=>{
   event.preventDefault();
   const form=event.currentTarget;
   const d=new FormData(form);
-  const names=String(d.get("members")||"").split(",").map(x=>x.trim()).filter(Boolean);
+  const organiserName=String(d.get("organiser")||"").trim();
   const submitButton=$("#create-session-button");
   try {
-    if(!names.length) throw new Error("Add at least one participant name.");
+    if(!organiserName) throw new Error("Enter the organiser name.");
     if(!String(d.get("area")||"").trim()) throw new Error("Choose an MRT station so we can find nearby restaurants.");
     if(String(d.get("date")||"") < localDateString()) throw new Error("Choose today or a future date.");
     submitButton.disabled=true;submitButton.textContent="Finding nearby restaurants…";
@@ -109,22 +109,25 @@ $("#session-form").addEventListener("submit", async event=>{
     const shortlist=(imported.restaurants||[]).slice(0,3);
     if(shortlist.length!==3) throw new Error("We found "+shortlist.length+" of 3 restaurants near "+station+". Try another MRT station or try again later.");
     submitButton.textContent="Creating your dinner…";
-    const data=await api("/api/sessions",{method:"POST",body:JSON.stringify({title:d.get("title"),date:d.get("date"),time:d.get("time"),area:d.get("area"),budget:d.get("budget"),cuisine:"",members:names})});
+    const data=await api("/api/sessions",{method:"POST",body:JSON.stringify({title:d.get("title"),date:d.get("date"),time:d.get("time"),area:d.get("area"),budget:d.get("budget"),cuisine:"",members:[organiserName]})});
     activeSessionId=data.session_id;
-    sessionStorage.setItem(tokenKey(activeSessionId),data.invites[0].token);
-    currentInviteLinks=data.invites.map(x=>({name:x.name,role:x.role,url:inviteUrl(activeSessionId,x.token)}));
-    $("#invite-links").innerHTML=currentInviteLinks.map((x,i)=>'<div class="invite-row"><span><b>'+escapeHtml(x.name)+'</b><small>'+escapeHtml(x.role)+'</small></span><button type="button" class="copy-invite" data-index="'+i+'">Copy private link</button></div>').join("");
-    $("#invite-area").hidden=false;
-    $("#invite-links").querySelectorAll(".copy-invite").forEach(b=>b.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(currentInviteLinks[Number(b.dataset.index)].url);b.textContent="Copied ✓";}catch{b.textContent="Copy blocked";}}));
+    sessionStorage.setItem(tokenKey(activeSessionId),data.organiser.token);
+    const sharedUrl=joinUrl(activeSessionId,data.join_token);
+    $("#share-link").value=sharedUrl;
+    $("#share-area").hidden=false;
+    $("#join-area").hidden=true;
     await api("/api/sessions/"+encodeURIComponent(activeSessionId)+"/shortlist",{method:"POST",headers:{Authorization:"Bearer "+data.invites[0].token},body:JSON.stringify({restaurant_ids:shortlist.map(r=>r.id)})});
     await loadSession(activeSessionId);
-    $("#create-feedback").textContent="Your dinner poll is ready. Share the private voting links with the group.";
+    $("#create-feedback").textContent="Your dinner poll is ready. Share the same voting link with everyone.";
     $("#current-plan").scrollIntoView({behavior:"smooth",block:"start"});
     form.reset();
   } catch(e) { $("#create-feedback").textContent=e.message; }
   finally { submitButton.disabled=false;submitButton.textContent="Create dinner plan →"; }
 });
 
+
+$("#join-form").addEventListener("submit",async event=>{event.preventDefault();const id=new URLSearchParams(location.search).get("session"),name=$("#join-name").value.trim();if(!id||!sharedJoinToken||!name)return;const button=$("#join-button");button.disabled=true;try{const joined=await api("/api/sessions/"+encodeURIComponent(id)+"/join",{method:"POST",body:JSON.stringify({display_name:name,join_token:sharedJoinToken})});sessionStorage.setItem(tokenKey(id),joined.token);sharedJoinToken=null;history.replaceState({},document.title,location.pathname+"?session="+encodeURIComponent(id));$("#join-area").hidden=true;await loadSession(id);setFeedback("You joined the dinner poll. Cast your vote below.");}catch(e){$("#join-feedback").textContent=e.message;}finally{button.disabled=false;}});
+$("#copy-share-link").addEventListener("click",async()=>{try{await navigator.clipboard.writeText($("#share-link").value);$("#copy-share-link").textContent="Copied ✓";}catch{$("#join-feedback").textContent="Clipboard access was blocked. Copy the link from the field above.";}});
 $("#refresh-plan").addEventListener("click",async()=>{try{await loadSession(activeSessionId);setFeedback("Votes refreshed.");}catch(e){setFeedback(e.message);}});
 $("#export-ics").addEventListener("click",()=>{
   if(!activeSession)return;const s=activeSession.session,start=singaporeUtc(s.dinner_date,s.dinner_time),end=new Date(start.getTime()+7200000);
@@ -137,7 +140,8 @@ $("#session-form").elements.date.min=localDateString();
 (async()=>{
   try { await api("/health");$("#api-status").textContent="Club API connected · shared data enabled";$("#api-status").classList.add("connected"); }
   catch(e) { $("#api-status").textContent="API unavailable: "+e.message;$("#api-status").classList.add("disconnected"); }
-  const params=new URLSearchParams(location.search),fragment=new URLSearchParams(location.hash.slice(1)),id=params.get("session"),invite=fragment.get("invite");
+  const params=new URLSearchParams(location.search),fragment=new URLSearchParams(location.hash.slice(1)),id=params.get("session"),invite=fragment.get("invite"),join=fragment.get("join");
   if(id&&invite){sessionStorage.setItem(tokenKey(id),invite);history.replaceState({},document.title,location.pathname+"?session="+encodeURIComponent(id));}
+  if(id&&join&&!sessionStorage.getItem(tokenKey(id))){sharedJoinToken=join;$("#join-area").hidden=false;$("#current-plan").hidden=false;$("#join-feedback").textContent="Enter your name to join this dinner poll.";}
   if(id){try{await loadSession(id);}catch(e){setFeedback(e.message);$("#current-plan").hidden=false;}}
 })();
