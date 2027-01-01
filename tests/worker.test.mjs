@@ -108,7 +108,7 @@ function setup(overpassStatus=200,elements=osmElements) {
   }};
   globalThis.fetch=async (url,options={})=>{
     if(String(url).includes("overpass")){
-      upstreamCalls++;
+      upstreamCalls++;upstreamQueries.push(String(options.body||""));
       if(overpassStatus!==200)return new Response("busy",{status:overpassStatus});
       return new Response(JSON.stringify({elements}),{status:200,headers:{"Content-Type":"application/json"}});
     }
